@@ -203,7 +203,70 @@ const UI_TEXT = {
     logOut: 'Log Keluar',
   },
 };
+async function processUploadedStudyFile(file) {
+  // Jika PDF, terus baca sebagai base64
+  if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        resolve({
+          name: file.name,
+          mimeType: 'application/pdf',
+          base64: reader.result.split(',')[1],
+        });
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
 
+  // Untuk SEMUA jenis gambar (JPG, PNG, WEBP, GIF, BMP, SVG, AVIF, dll.)
+  // Tukar ke JPEG standard melalui Canvas supaya 100% serasi dengan Gemini & OpenRouter
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX_WIDTH = 1400;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > MAX_WIDTH) {
+          height = Math.round((height * MAX_WIDTH) / width);
+          width = MAX_WIDTH;
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
+        // Isi latar putih dahulu (supaya gambar PNG/WEBP lutsinar tidak bertukar hitam)
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+        resolve({
+          name: file.name,
+          mimeType: 'image/jpeg',
+          base64: dataUrl.split(',')[1],
+        });
+      };
+      img.onerror = () => {
+        // Fallback jika pelayar tidak dapat render format tertentu ke canvas
+        resolve({
+          name: file.name,
+          mimeType: file.type || 'image/jpeg',
+          base64: event.target.result.split(',')[1],
+        });
+      };
+      img.src = event.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 export default function App() {
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
@@ -217,12 +280,16 @@ export default function App() {
   const [learningMode, setLearningMode] = useState('Topic');
   const [topicInput, setTopicInput] = useState('');
   const [attachedFileName, setAttachedFileName] = useState('');
+  const [attachedFileData, setAttachedFileData] = useState(null); // { base64, mimeType, name }
+  const attachedFileRef = useRef(null);
+  const attachedUrlRef = useRef('');
   const [attachedUrl, setAttachedUrl] = useState('');
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [selectedTutor, setSelectedTutor] = useState('Marcel');
   const [speakingTutor, setSpeakingTutor] = useState(null);
   const [lessonIntroPhase, setLessonIntroPhase] = useState('welcome');
   const [boardEditor, setBoardEditor] = useState(null);
+  const activeMcqBoxesRef = useRef({});
   const [penPos, setPenPos] = useState(null);
   const [currentSubtitle, setCurrentSubtitle] = useState('');
   const [showTranscript, setShowTranscript] = useState(false);
@@ -1590,41 +1657,36 @@ export default function App() {
             />
 
             {showUrlInput && (
-              <div style={{ marginBottom: '0.75rem' }}>
+              <div style={{ marginBottom: '0.75rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                 <input
                   type="url"
                   className="input-field"
-                  style={{ fontSize: '0.88rem', padding: '0.6rem 0.85rem' }}
+                  style={{ fontSize: '0.88rem', padding: '0.6rem 0.85rem', flex: 1 }}
                   placeholder={t.urlPlaceholder}
                   value={attachedUrl}
-                  onChange={(e) => setAttachedUrl(e.target.value)}
-                />
-              </div>
-            )}
-
-            {attachedFileName && (
-              <div
-                style={{
-                  marginBottom: '0.65rem',
-                  fontSize: '0.82rem',
-                  color: '#2563eb',
-                  fontWeight: 600,
-                }}
-              >
-                {t.attachedLabel} {attachedFileName}{' '}
-                <button
-                  type="button"
-                  onClick={() => setAttachedFileName('')}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#dc2626',
-                    cursor: 'pointer',
-                    fontWeight: 700,
+                  onChange={(e) => {
+                    setAttachedUrl(e.target.value);
+                    attachedUrlRef.current = e.target.value;
                   }}
-                >
-                  ✕
-                </button>
+                />
+                {attachedUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttachedUrl('');
+                      attachedUrlRef.current = '';
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#dc2626',
+                      cursor: 'pointer',
+                      fontWeight: 700,
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
             )}
 
@@ -1640,11 +1702,19 @@ export default function App() {
                   {t.addFile}
                   <input
                     type="file"
-                    accept="image/*,.pdf,.doc,.docx"
+                    accept="image/*,.pdf"
                     style={{ display: 'none' }}
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setAttachedFileName(e.target.files[0].name);
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        setAttachedFileName(file.name);
+                        const fileObj = await processUploadedStudyFile(file);
+                        setAttachedFileData(fileObj);
+                        attachedFileRef.current = fileObj;
+                      } catch (err) {
+                        console.error('Gagal memproses fail:', err);
+                        setError('Gagal membaca fail gambar. Sila cuba fail lain.');
                       }
                     }}
                   />
@@ -2742,7 +2812,7 @@ export default function App() {
       }
     }
   };
-  const renderLessonToBoard = async (ed, lessonData, startX = 90, startY = 80, isFirst = true) => {
+  const renderLessonToBoard = async (ed, lessonData, startX = 90, startY = 80, isFirst = true, questionNum = 1) => {
     let currentY = startY;
 
     if (isFollowingTutor) {
@@ -2812,9 +2882,9 @@ export default function App() {
         ed.createShape({
           type: 'text',
           x: centerX + 14,
-          y: centerY + (lessonTopic.length > 18 ? 6 : 14),
+          y: centerY + (titleText.length > 18 ? 6 : 14),
           props: {
-            richText: toRichText(lessonTopic),
+            richText: toRichText(titleText),
             font: 'draw',
             size: 's',
             color: 'black',
@@ -2892,56 +2962,177 @@ export default function App() {
       speakAndWait(lessonData.tutor_speech),
     ]);
 
-    // ==================== LANGKAH 2: KONSEP / RUMUS ====================
+    // ==================== LANGKAH 2: FORMULA / PENERANGAN + SEMAKAN VISUAL ====================
     if (lessonData.formula_or_rule) {
-      const writeFormula = async () => {
-        await writeAnimatedText(ed, {
-          x: startX,
-          y: currentY,
-          text: lessonData.formula_or_rule,
-          size: 'm',
-          color: 'black',
-          maxWidth: 480,
-        });
-        const formulaLines = Math.max(1, Math.ceil(lessonData.formula_or_rule.length / 45));
-        currentY += formulaLines * 30 + 22;
-      };
+      const hasReview = !isFirst && lessonData.is_correct !== null && lessonData.is_correct !== undefined;
+      const isAnswerCorrect = lessonData.is_correct === true || lessonData.is_correct === 'true';
 
-      await Promise.all([
-        writeFormula(),
-        speakAndWait(lessonData.formula_or_rule),
-      ]);
+      if (hasReview) {
+        const reviewLines = Math.max(1, Math.ceil(lessonData.formula_or_rule.length / 46));
+        const boxH = reviewLines * 26 + 22;
+
+        // Kotak latar belakang lembut (hijau jika betul, oren jika salah)
+        ed.createShape({
+          type: 'geo',
+          x: startX,
+          y: currentY - 6,
+          props: {
+            geo: 'rectangle',
+            w: 480,
+            h: boxH,
+            color: isAnswerCorrect ? 'light-green' : 'orange',
+            fill: 'solid',
+            dash: 'draw',
+          },
+        });
+
+        // Simbol ✓ atau ✗ di penjuru kiri kotak
+        ed.createShape({
+          type: 'text',
+          x: startX + 12,
+          y: currentY + 2,
+          props: {
+            richText: toRichText(isAnswerCorrect ? '✓' : '✗'),
+            font: 'draw',
+            size: 'm',
+            color: isAnswerCorrect ? 'green' : 'red',
+            autoSize: true,
+          },
+        });
+
+        await Promise.all([
+          writeAnimatedText(ed, {
+            x: startX + 38,
+            y: currentY + 2,
+            text: lessonData.formula_or_rule,
+            size: 's',
+            color: 'black',
+            maxWidth: 428,
+          }),
+          speakAndWait(lessonData.formula_or_rule),
+        ]);
+
+        currentY += boxH + 14;
+      } else {
+        await Promise.all([
+          writeAnimatedText(ed, {
+            x: startX,
+            y: currentY,
+            text: lessonData.formula_or_rule,
+            size: 's',
+            color: 'black',
+            maxWidth: 480,
+          }),
+          speakAndWait(lessonData.formula_or_rule),
+        ]);
+        const ruleLines = Math.max(1, Math.ceil(lessonData.formula_or_rule.length / 54));
+        currentY += ruleLines * 26 + 18;
+      }
     }
 
     // ==================== LANGKAH 3: CONTOH + BULATAN MERAH ====================
     if (lessonData.example_text) {
       const writeExample = async () => {
+        const isMcqQuestion = Array.isArray(lessonData.mcq_options) && lessonData.mcq_options.length > 0;
+
+        // Lukis tajuk "Soalan 1" / "Question 1" bergaris bawah
+        if (isMcqQuestion || lessonData.example_text.includes('_')) {
+          const qLabel = isBM ? `Soalan ${questionNum}` : `Question ${questionNum}`;
+          const labelW = qLabel.length * 12 + 12;
+
+          ed.createShape({
+            type: 'text',
+            x: startX,
+            y: currentY,
+            props: {
+              richText: toRichText(qLabel),
+              font: 'draw',
+              size: 'm',
+              color: 'blue',
+              autoSize: false,
+              w: 220,
+            },
+          });
+
+          ed.createShape({
+            type: 'line',
+            x: startX,
+            y: currentY + 30,
+            props: {
+              points: {
+                a1: { id: 'a1', index: 'a1', x: 0, y: 0 },
+                a2: { id: 'a2', index: 'a2', x: labelW, y: 0 },
+              },
+              color: 'blue',
+              dash: 'draw',
+              size: 's',
+            },
+          });
+
+          currentY += 38;
+        }
+
+        const formattedExample = lessonData.example_text.replace(/[-_]{3,}/g, '________');
+
         await writeAnimatedText(ed, {
           x: startX,
           y: currentY,
-          text: lessonData.example_text,
+          text: formattedExample,
           size: 'm',
           color: 'black',
           maxWidth: 480,
         });
 
-        if (lessonData.target_word) {
+        if (lessonData.target_word && !isMcqQuestion && !lessonData.example_text.includes('_____')) {
           const sentence = lessonData.example_text;
           const target = lessonData.target_word.trim();
           const idx = sentence.toLowerCase().indexOf(target.toLowerCase());
 
           if (idx !== -1) {
-            const charsPerLine = 45;
-            const lineIdx = Math.floor(idx / charsPerLine);
-            const colIdx = idx % charsPerLine;
+            const MAX_CHARS_PER_LINE = 54;
+            const words = sentence.split(' ');
+            const lines = [];
+            let currentLine = '';
+
+            for (const w of words) {
+              const candidate = currentLine ? `${currentLine} ${w}` : w;
+              if (candidate.length > MAX_CHARS_PER_LINE && currentLine) {
+                lines.push(currentLine);
+                currentLine = w;
+              } else {
+                currentLine = candidate;
+              }
+            }
+            if (currentLine) lines.push(currentLine);
+
+            let lineIdx = 0;
+            let textBeforeTarget = '';
+            let runningIndex = 0;
+
+            for (let i = 0; i < lines.length; i++) {
+              const lineStr = lines[i];
+              const posInLine = lineStr.toLowerCase().indexOf(target.toLowerCase());
+              if (posInLine !== -1 && idx >= runningIndex - 2) {
+                lineIdx = i;
+                textBeforeTarget = lineStr.slice(0, posInLine);
+                break;
+              }
+              runningIndex += lineStr.length + 1;
+            }
+
+            const CHAR_WIDTH = 8.4;
+            const LINE_HEIGHT = 28;
+            const circleX = startX + textBeforeTarget.length * CHAR_WIDTH - 6;
+            const circleY = currentY + lineIdx * LINE_HEIGHT - 1;
+            const circleW = Math.max(46, target.length * CHAR_WIDTH + 14);
 
             ed.createShape({
               type: 'geo',
-              x: startX + colIdx * 10.2 - 6,
-              y: currentY + lineIdx * 30 + 2,
+              x: circleX,
+              y: circleY,
               props: {
                 geo: 'ellipse',
-                w: Math.max(52, target.length * 11 + 14),
+                w: circleW,
                 h: 32,
                 color: 'red',
                 fill: 'none',
@@ -2952,14 +3143,101 @@ export default function App() {
           }
         }
 
-        const exampleLines = Math.max(1, Math.ceil(lessonData.example_text.length / 44));
-        currentY += exampleLines * 30 + 24;
+        const exampleLines = Math.max(1, Math.ceil(lessonData.example_text.length / 54));
+        currentY += exampleLines * 28 + 18;
       };
 
       await Promise.all([
         writeExample(),
         speakAndWait(lessonData.example_text),
       ]);
+    }
+    // ==================== LANGKAH 3B: PILIHAN JAWAPAN A, B, C, D ====================
+    const rawMcq = lessonData.mcq_options;
+    const options = Array.isArray(rawMcq)
+      ? rawMcq.filter(Boolean).slice(0, 4)
+      : rawMcq && typeof rawMcq === 'object'
+        ? Object.entries(rawMcq).map(([k, v]) => `${k}. ${v}`).slice(0, 4)
+        : [];
+
+    // Potong 2 jawapan salah (50:50) pada kotak soalan semasa jika pelajar meminta klu
+    const eliminated = Array.isArray(lessonData.eliminated_options)
+      ? lessonData.eliminated_options.map((x) => String(x).trim().toUpperCase().charAt(0))
+      : [];
+
+    if (eliminated.length > 0 && activeMcqBoxesRef.current) {
+      for (const letter of eliminated) {
+        const box = activeMcqBoxesRef.current[letter];
+        if (box) {
+          ed.createShape({
+            type: 'line',
+            x: box.x + 8,
+            y: box.y + box.h / 2,
+            props: {
+              points: {
+                a1: { id: 'a1', index: 'a1', x: 0, y: 0 },
+                a2: { id: 'a2', index: 'a2', x: box.w - 16, y: 0 },
+              },
+              color: 'red',
+              dash: 'draw',
+              size: 'm',
+            },
+          });
+        }
+      }
+    }
+
+    if (options.length > 0) {
+      const colWidths = 232;
+      const boxHeight = 40;
+      const gapX = 16;
+      const gapY = 12;
+      const newBoxes = {};
+
+      for (let i = 0; i < options.length; i++) {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const optX = startX + col * (colWidths + gapX);
+        const optY = currentY + row * (boxHeight + gapY);
+        const letter = ['A', 'B', 'C', 'D'][i];
+
+        newBoxes[letter] = { x: optX, y: optY, w: colWidths, h: boxHeight };
+
+        ed.createShape({
+          type: 'geo',
+          x: optX,
+          y: optY,
+          props: {
+            geo: 'rectangle',
+            w: colWidths,
+            h: boxHeight,
+            color: 'light-violet',
+            fill: 'solid',
+            dash: 'draw',
+          },
+        });
+
+        ed.createShape({
+          type: 'text',
+          x: optX + 12,
+          y: optY + 9,
+          props: {
+            richText: toRichText(String(options[i])),
+            font: 'draw',
+            size: 's',
+            color: 'black',
+            autoSize: false,
+            w: colWidths - 24,
+          },
+        });
+
+        await new Promise((r) => setTimeout(r, 120));
+      }
+
+      activeMcqBoxesRef.current = newBoxes;
+
+      const totalRows = Math.ceil(options.length / 2);
+      currentY += totalRows * (boxHeight + gapY) + 14;
     }
 
     // ==================== LANGKAH 4: GAMBAR ILUSTRASI ====================
@@ -2992,8 +3270,7 @@ export default function App() {
           h: 220,
         },
       });
-      currentY += 245;
-      await new Promise((r) => setTimeout(r, 350));
+      currentY += 238;
     }
 
     // ==================== LANGKAH 5: RUMUSAN / TIP BIRU ====================
@@ -3068,7 +3345,27 @@ export default function App() {
       );
 
       try {
-        const promptMsg = `Mulakan pengajaran topik "${lessonTopic}" dengan satu konsep asas dan satu contoh jelas.`;
+        const activeFile = attachedFileRef.current;
+        const activeUrl = attachedUrlRef.current?.trim() || attachedUrl.trim();
+
+        const promptMsg = activeFile
+          ? `Sila baca soalan-soalan dalam gambar kerja rumah "${activeFile.name}"${lessonTopic ? ` (arahan pelajar: "${lessonTopic}")` : ''}. Mulakan dengan Soalan 1 dalam gambar ini, tulis ayat soalan tersebut di papan putih, dan bimbing pelajar mencari jawapan langkah demi langkah tanpa terus memberi jawapan akhir.`
+          : activeUrl
+            ? `Sila rujuk pautan pembelajaran ini: ${activeUrl}${lessonTopic ? ` (fokus pelajar: "${lessonTopic}")` : ''}. Terangkan konsep utama daripada sumber tersebut di papan putih berserta satu contoh jelas.`
+            : `Mulakan pengajaran topik "${lessonTopic}" dengan satu konsep asas dan satu contoh jelas.`;
+
+        const cleanTopicFromUrl = activeUrl
+          ? decodeURIComponent(activeUrl.split('/').filter(Boolean).pop() || '')
+            .replace(/[-_]+/g, ' ')
+            .replace(/^\d+\s*/, '')
+            .trim()
+          : '';
+
+        const finalTopic =
+          lessonTopic && !lessonTopic.startsWith('http')
+            ? lessonTopic
+            : cleanTopicFromUrl || (isBM ? 'Bahan Rujukan Pautan' : 'Reference Link Lesson');
+
         const result = await generateWhiteboardLesson({
           userMessage: promptMsg,
           chatHistory: [],
@@ -3077,9 +3374,10 @@ export default function App() {
           preferredLanguage: userData.preferred_language,
           learningMode,
           tutorName: selectedTutor,
-          lessonTopic,
+          lessonTopic: finalTopic,
+          attachedFile: activeFile,
+          attachedUrl: activeUrl,
         });
-
         const aiData = result.data;
         setChatHistory([
           {
@@ -3088,7 +3386,7 @@ export default function App() {
           },
         ]);
 
-        await renderLessonToBoard(ed, aiData, 90, 80, true);
+        await renderLessonToBoard(ed, aiData, 90, 80, true, 1);
       } catch (err) {
         console.error('AI Whiteboard error, guna skrip sandaran:', err);
         ed.createShape({
@@ -3122,14 +3420,13 @@ export default function App() {
     }
   };
 
-  const handleStudentSubmit = async (e) => {
-    e.preventDefault();
-    if (!studentReply.trim() || !boardEditor || isWritingRef.current) return;
+  const handleStudentSubmit = async (e, overrideText = null) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const reply = (overrideText !== null ? overrideText : studentReply).trim();
+    if (!reply || !boardEditor || isWritingRef.current) return;
 
     isWritingRef.current = true;
-    const reply = studentReply.trim();
-    setStudentReply('');
-
+    if (overrideText === null) setStudentReply('');
     const nextTurn = boardTurnCount + 1;
     setBoardTurnCount(nextTurn);
     const nextX = 90 + nextTurn * 560;
@@ -3144,8 +3441,14 @@ export default function App() {
       await writeAnimatedText(boardEditor, {
         x: nextX,
         y: nextY,
-        text: isBM ? `Jawapan: "${reply}"` : `Your turn: "${reply}"`,
-        size: 's',
+        text:
+          overrideText !== null
+            ? isBM
+              ? '💡 Minta Klu (50:50)'
+              : '💡 50:50 Hint'
+            : isBM
+              ? `Jawapan: "${reply}"`
+              : `Your turn: "${reply}"`, size: 's',
         color: 'blue',
         maxWidth: 480,
       });
@@ -3166,6 +3469,8 @@ export default function App() {
         learningMode,
         tutorName: selectedTutor,
         lessonTopic,
+        attachedFile: attachedFileRef.current,
+        attachedUrl: attachedUrlRef.current?.trim() || attachedUrl.trim(),
       });
 
       const aiData = result.data;
@@ -3177,7 +3482,7 @@ export default function App() {
         },
       ]);
 
-      await renderLessonToBoard(boardEditor, aiData, nextX, nextY, false);
+      await renderLessonToBoard(boardEditor, aiData, nextX, nextY, false, nextTurn + 1);
     } catch (err) {
       console.error('AI Reply Error:', err);
       const fallbackMsg = isBM
@@ -3193,6 +3498,96 @@ export default function App() {
         maxWidth: 480,
       });
       setPenPos(null);
+    } finally {
+      isWritingRef.current = false;
+    }
+  };
+
+  const handleExportBoard = async () => {
+    if (!boardEditor) return;
+    try {
+      const shapeIds = [...boardEditor.getCurrentPageShapeIds()];
+      if (shapeIds.length === 0) return;
+
+      const { blob } = await boardEditor.toImage(shapeIds, {
+        format: 'png',
+        background: true,
+        padding: 32,
+        scale: 2,
+      });
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const safeTitle = (lessonTopic || 'Nota_CikguAI').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_');
+      link.href = url;
+      link.download = `${safeTitle}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Gagal mengeksport nota papan putih:', err);
+    }
+  };
+
+  const handleRequestHint = async () => {
+    if (!boardEditor || isWritingRef.current) return;
+    await handleStudentSubmit(
+      null,
+      isBM
+        ? 'Minta klu 50:50! Potong 2 jawapan yang salah dan terangkan mengapa kedua-duanya salah, jangan beritahu jawapan betul lagi.'
+        : '50:50 Hint please! Eliminate 2 wrong options and explain why they are wrong, do not reveal the final answer yet.'
+    );
+  };
+
+  // Wire continue lesson button
+  const handleContinueLesson = async () => {
+    if (!boardEditor || isWritingRef.current) return;
+    isWritingRef.current = true;
+
+    const nextTurn = boardTurnCount + 1;
+    setBoardTurnCount(nextTurn);
+    const nextX = 90 + nextTurn * 560;
+    const nextY = 80;
+
+    try {
+      if (isFollowingTutor) {
+        boardEditor.centerOnPoint({ x: nextX + 240, y: nextY + 230 }, { animation: { duration: 450 } });
+        await new Promise((r) => setTimeout(r, 460));
+      }
+
+      setCurrentSubtitle(
+        isBM
+          ? `Cikgu ${selectedTutor} sedang menyambung subtopik seterusnya...`
+          : `Tutor ${selectedTutor} is moving to the next sub-topic...`
+      );
+
+      const continuePrompt = isBM
+        ? `Teruskan pengajaran ke subtopik atau tahap seterusnya bagi "${lessonTopic}" dengan satu konsep baharu, satu contoh ayat, dan satu soalan latihan.`
+        : `Continue teaching the next sub-topic or level for "${lessonTopic}" with a new concept, an example, and a practice question.`;
+
+      const updatedHistory = [...chatHistory, { sender: 'student', text: `[Continue lesson]` }];
+      const result = await generateWhiteboardLesson({
+        userMessage: continuePrompt,
+        chatHistory: updatedHistory,
+        username: userData.username,
+        gradeLevel: userData.grade_level,
+        preferredLanguage: userData.preferred_language, learningMode,
+        tutorName: selectedTutor, lessonTopic,
+      });
+
+      const aiData = result.data;
+      setChatHistory([
+        ...updatedHistory,
+        {
+          sender: 'tutor',
+          text: `[Sudah ditulis di papan: ${aiData.example_text} | ${aiData.meaning_or_takeaway}] ${aiData.tutor_speech} ${aiData.follow_up_question || ''}`,
+        },
+      ]);
+
+      await renderLessonToBoard(boardEditor, aiData, nextX, nextY, false, nextTurn + 1);
+    } catch (err) {
+      console.error('Continue lesson error:', err);
     } finally {
       isWritingRef.current = false;
     }
@@ -3249,12 +3644,9 @@ export default function App() {
         >
           ←
         </button>
-        <span className="brand-logo" style={{ marginBottom: 0, fontSize: '1.05rem' }}>
-          CikguAI
-        </span>
       </div>
 
-      {/* Bucu Kanan Atas: Ulang Kuliah, Bahasa, Tetapan */}
+      {/* Bucu Kanan Atas: Simpan Nota, Ulang Kuliah, Bahasa, Tetapan */}
       <div
         className="cikguai-icon-pill"
         style={{
@@ -3271,8 +3663,27 @@ export default function App() {
         <button
           type="button"
           className="cikguai-circle-btn"
+          title={isBM ? 'Simpan Nota (PNG)' : 'Export Notes (PNG)'}
+          onClick={handleExportBoard}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="cikguai-circle-btn"
           title={isBM ? 'Ulang Kuliah' : 'Replay Lesson'}
-          onClick={() => runWhiteboardSequence(boardEditor)}
+          onClick={() => {
+            if (!boardEditor) return;
+            if (window.currentTutorAudio) window.currentTutorAudio.pause();
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            setSpeakingTutor(null);
+            isWritingRef.current = false;
+            runWhiteboardSequence(boardEditor);
+          }}
         >
           ↻
         </button>
@@ -3343,12 +3754,12 @@ export default function App() {
       {currentSubtitle && (
         <div
           style={{
-            position: 'absolute',
-            bottom: '78px',
+            position: 'fixed',
+            bottom: '12px',
             left: '50%',
             transform: 'translateX(-50%)',
-            zIndex: 480,
-            maxWidth: '620px',
+            zIndex: 40,
+            maxWidth: '540px',
             width: '85%',
             textAlign: 'center',
             pointerEvents: 'none',
@@ -3357,7 +3768,7 @@ export default function App() {
           <span
             style={{
               display: 'inline-block',
-              fontSize: '0.9rem',
+              fontSize: '0.88rem',
               fontWeight: 800,
               color: '#0f172a',
               background: '#ffffff',
@@ -3365,7 +3776,7 @@ export default function App() {
               boxShadow: '0 6px 20px rgba(15, 23, 42, 0.08)',
               padding: '0.55rem 1.25rem',
               borderRadius: '18px',
-              lineHeight: 1.45,
+              lineHeight: 1.4,
             }}
           >
             {currentSubtitle}
@@ -3551,6 +3962,27 @@ export default function App() {
                 color: '#0f172a',
               }}
             />
+            <button
+              type="button"
+              onClick={handleRequestHint}
+              title={isBM ? 'Minta Klu 50:50 (Potong 2 Jawapan Salah)' : '50:50 Hint (Eliminate 2 Wrong Options)'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                background: '#fef9c3',
+                color: '#854d0e',
+                border: '1px solid #fde047',
+                borderRadius: '999px',
+                padding: '4px 10px',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              💡 {isBM ? 'Klu' : 'Hint'}
+            </button>
             <button
               type="submit"
               className="cikguai-circle-btn"
