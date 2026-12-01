@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const urlFetcherPlugin = () => ({
@@ -79,16 +79,22 @@ const urlFetcherPlugin = () => ({
     });
   },
 });
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
 
-export default defineConfig({
-  plugins: [react(), urlFetcherPlugin()],
-  server: {
-    proxy: {
-      '/api/cf-image': {
-        target: 'https://api.cloudflare.com',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/cf-image/, ''),
+  return {
+    plugins: [react(), urlFetcherPlugin()],
+    server: {
+      proxy: {
+        '/api/cf-image': {
+          target: `https://api.cloudflare.com/client/v4/accounts/${env.VITE_CF_ACCOUNT_ID}/ai/run`,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api\/cf-image/, ''),
+          headers: {
+            Authorization: `Bearer ${env.VITE_CF_API_TOKEN}`,
+          },
+        },
       },
     },
-  },
+  };
 });

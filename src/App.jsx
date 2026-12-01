@@ -71,6 +71,7 @@ const MODE_CONTENT = {
         'Bina Ayat daripada Peribahasa',
       ],
     },
+
   },
 };
 
@@ -267,6 +268,7 @@ async function processUploadedStudyFile(file) {
     reader.readAsDataURL(file);
   });
 }
+
 export default function App() {
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
@@ -290,6 +292,259 @@ export default function App() {
   const [lessonIntroPhase, setLessonIntroPhase] = useState('welcome');
   const [boardEditor, setBoardEditor] = useState(null);
   const activeMcqBoxesRef = useRef({});
+  const [hasActiveMcq, setHasActiveMcq] = useState(false);
+  const [stats, setStats] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cikguai_stats');
+      if (saved) return JSON.parse(saved);
+    } catch (e) { }
+    return {
+      streak: 0,
+      lastStudyDate: '',
+      lastActiveAt: '',
+      parentEmail: '',
+      correctCount: 0,
+      noHintCorrectCount: 0,
+    };
+  });
+
+  const recordStudyProgress = () => {
+    const nowIso = new Date().toISOString();
+    const today = nowIso.slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+    setStats((prev) => {
+      let newStreak = prev.streak || 0;
+      if (prev.lastStudyDate !== today) {
+        newStreak = prev.lastStudyDate === yesterday ? newStreak + 1 : 1;
+      }
+      const updated = {
+        ...prev,
+        streak: newStreak,
+        lastStudyDate: today,
+        lastActiveAt: nowIso,
+      };
+      try {
+        localStorage.setItem('cikguai_stats', JSON.stringify(updated));
+      } catch (e) { }
+      return updated;
+    });
+  };
+  const [sessionNotes, setSessionNotes] = useState([]);
+  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+
+
+  const handleExportWorksheetPDF = async () => {
+    const isBMMode = t.learnHeading?.includes('Apa');
+    const studentName = userData?.username || (isBMMode ? 'Pelajar' : 'Student');
+    const todayStr = new Date().toLocaleDateString(isBMMode ? 'ms-MY' : 'en-GB', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+
+    // 1. Tangkap gambar papan putih sebenar (jika ada)
+    let boardImageDataUrl = '';
+    if (boardEditor) {
+      try {
+        const shapeIds = [...boardEditor.getCurrentPageShapeIds()];
+        if (shapeIds.length > 0) {
+          const { blob } = await boardEditor.toImage(shapeIds, {
+            format: 'png',
+            background: true,
+            padding: 24,
+            scale: 2,
+          });
+          boardImageDataUrl = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result || '');
+            reader.readAsDataURL(blob);
+          });
+        }
+      } catch (err) {
+        console.error('Gagal menjana imej papan putih untuk PDF:', err);
+      }
+    }
+
+    // 2. Susun nota ringkas & contoh ayat sahaja
+    const notesHtml =
+      sessionNotes.length > 0
+        ? sessionNotes
+          .map(
+            (item, idx) => `
+          <div class="note-card">
+            <div class="note-header">
+              <span class="pill">${isBMMode ? `Nota #${idx + 1}` : `Note #${idx + 1}`}</span>
+            </div>
+            ${item.rule ? `<div class="rule">💡 <strong>${isBMMode ? 'Konsep / Hukum:' : 'Concept / Rule:'}</strong> ${item.rule}</div>` : ''}
+            ${item.example ? `<div class="example"><strong>${isBMMode ? 'Contoh Ayat:' : 'Example:'}</strong> ${item.example}</div>` : ''}
+          </div>
+        `
+          )
+          .join('')
+        : '';
+
+    const printWindow = window.open('', '_blank', 'width=900,height=980');
+    if (!printWindow) return;
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>CikguAI - ${lessonTopic || 'Nota Pembelajaran'}</title>
+        <style>
+          @page { size: A4; margin: 14mm; }
+          * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            color: #1e293b;
+            margin: 0;
+            padding: 0;
+            line-height: 1.5;
+          }
+          .header {
+            background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+            color: #ffffff;
+            border-radius: 12px;
+            padding: 14px 18px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          }
+          .brand { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+          .subtitle { font-size: 11.5px; opacity: 0.9; }
+          .meta { font-size: 11.5px; text-align: right; line-height: 1.45; }
+          .topic-bar {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e3a8a;
+            border-radius: 10px;
+            padding: 9px 14px;
+            margin-bottom: 14px;
+            font-size: 13.5px;
+            font-weight: 600;
+          }
+          .board-box {
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 10px;
+            background: #ffffff;
+            margin-bottom: 16px;
+            text-align: center;
+            page-break-inside: avoid;
+          }
+          .board-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
+            margin-bottom: 8px;
+            text-align: left;
+          }
+          .board-img {
+            max-width: 100%;
+            max-height: 360px;
+            object-fit: contain;
+            border-radius: 8px;
+          }
+          .section-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+            margin: 0 0 10px 0;
+          }
+          .note-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #2563eb;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            page-break-inside: avoid;
+          }
+          .pill {
+            display: inline-block;
+            background: #dbeafe;
+            color: #1d4ed8;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-bottom: 5px;
+          }
+          .rule { font-size: 12.8px; color: #0f172a; margin-bottom: 5px; }
+          .example {
+            background: #ffffff;
+            border: 1px dashed #cbd5e1;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 12.5px;
+            color: #334155;
+          }
+          .footer {
+            margin-top: 14px;
+            padding-top: 8px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 10.5px;
+            color: #64748b;
+            text-align: center;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div>
+            <div class="brand">CikguAI</div>
+            <div class="subtitle">${isBMMode ? 'Nota Visual & Ringkasan Pembelajaran KSSM' : 'KSSM Visual Board & Study Summary'}</div>
+          </div>
+          <div class="meta">
+            <div><strong>${isBMMode ? 'Pelajar:' : 'Student:'}</strong> ${studentName}</div>
+            <div><strong>${isBMMode ? 'Tarikh:' : 'Date:'}</strong> ${todayStr}</div>
+          </div>
+        </div>
+
+        <div class="topic-bar">
+          📚 ${isBMMode ? 'Topik:' : 'Topic:'} ${lessonTopic || '-'}
+        </div>
+
+        ${boardImageDataUrl
+        ? `<div class="board-box">
+                <div class="board-label">${isBMMode ? '🖼️ Paparan Papan Putih CikguAI' : '🖼️ CikguAI Whiteboard Snapshot'}</div>
+                <img class="board-img" src="${boardImageDataUrl}" alt="Whiteboard" />
+              </div>`
+        : ''
+      }
+
+        ${notesHtml
+        ? `<div class="section-title">${isBMMode ? '📝 Ringkasan Konsep & Contoh Ayat' : '📝 Key Concepts & Examples'}</div>
+               ${notesHtml}`
+        : ''
+      }
+
+        <div class="footer">
+          Dijana oleh CikguAI • Standard Kurikulum KSSM & Dewan Bahasa dan Pustaka (DBP)
+        </div>
+
+        <script>
+          window.onload = function() {
+            setTimeout(function() { window.print(); }, 250);
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
+  const activeColPosRef = useRef({ x: 90, bottomY: 620 });
+  const questionNumRef = useRef(1);
   const [penPos, setPenPos] = useState(null);
   const [currentSubtitle, setCurrentSubtitle] = useState('');
   const [showTranscript, setShowTranscript] = useState(false);
@@ -332,6 +587,47 @@ export default function App() {
     mic_on_default: false,
     preferred_tutor: 'Marcel',
   });
+
+  const FREE_DAILY_LIMIT_SECONDS = 3600; // 1 jam (60 minit) sehari untuk pelan Free
+  const usageStorageKey = `cikguai_daily_usage_${(userData?.email || 'guest').toLowerCase().trim()}`;
+
+  const [dailyUsageSeconds, setDailyUsageSeconds] = useState(0);
+
+  // Muat semula baki masa setiap kali e-mel pengguna bertukar (log masuk / daftar akaun lain)
+  useEffect(() => {
+    try {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const saved = JSON.parse(localStorage.getItem(usageStorageKey) || '{}');
+      setDailyUsageSeconds(saved.date === todayKey ? Number(saved.seconds || 0) : 0);
+    } catch {
+      setDailyUsageSeconds(0);
+    }
+  }, [usageStorageKey]);
+
+  const isFreePlan = !userData?.subscription_plan || userData.subscription_plan === 'Free';
+  const remainingFreeSeconds = Math.max(0, FREE_DAILY_LIMIT_SECONDS - dailyUsageSeconds);
+  const isDailyLimitReached = isFreePlan && remainingFreeSeconds <= 0;
+
+  useEffect(() => {
+    if (!isFreePlan || !boardEditor || isDailyLimitReached) return;
+
+    const interval = setInterval(() => {
+      if (document.hidden) return;
+      setDailyUsageSeconds((prev) => {
+        const todayKey = new Date().toISOString().slice(0, 10);
+        const next = Math.min(FREE_DAILY_LIMIT_SECONDS, prev + 5);
+        try {
+          localStorage.setItem(
+            usageStorageKey,
+            JSON.stringify({ date: todayKey, seconds: next })
+          );
+        } catch { }
+        return next;
+      });
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [isFreePlan, boardEditor, isDailyLimitReached, usageStorageKey]);
 
   const lang = userData.preferred_language === 'Bahasa Melayu' ? 'Bahasa Melayu' : 'English';
   const t = UI_TEXT[lang];
@@ -612,6 +908,23 @@ export default function App() {
               required
             />
           </div>
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <h4>{t.learnHeading?.includes('Apa') ? 'E-mel Ibu Bapa / Penjaga' : 'Parent / Guardian Email'}</h4>
+              <p>
+                {t.learnHeading?.includes('Apa')
+                  ? 'Untuk laporan kemajuan mingguan & peringatan belajar (pilihan)'
+                  : 'For weekly progress reports & study reminders (optional)'}
+              </p>
+            </div>
+            <input
+              type="email"
+              className="input-field settings-control"
+              placeholder={t.learnHeading?.includes('Apa') ? 'cth: ibu.bapa@email.com' : 'e.g. parent@email.com'}
+              value={settingsDraft.parent_email || ''}
+              onChange={(e) => setSettingsDraft({ ...settingsDraft, parent_email: e.target.value })}
+            />
+          </div>
 
           <div className="settings-row">
             <div className="settings-row-info">
@@ -619,9 +932,9 @@ export default function App() {
               <p>{t.gradeSub}</p>
             </div>
             <select
-              className="settings-control"
-              value={userData.grade_level}
-              onChange={(e) => setUserData({ ...userData, grade_level: e.target.value })}
+              className="input-field settings-control"
+              value={settingsDraft.grade_level}
+              onChange={(e) => setSettingsDraft({ ...settingsDraft, grade_level: e.target.value })}
             >
               <option value="Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)">
                 Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)
@@ -980,8 +1293,8 @@ export default function App() {
   // ==================== PAGE 3: GRADE & PARENT EMAIL ====================
   if (step === 3) {
     const grades = [
-      'Bridge & Lower Secondary (Age 12-15 / Std 6 - Form 3)',
-      'Upper Secondary (Age 16-17 / Form 4-5 SPM)',
+      'Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)',
+      'Upper Secondary (Age 16–17 / Form 4–5 SPM)',
     ];
     return (
       <div className="onboarding-page">
@@ -1592,6 +1905,24 @@ export default function App() {
             >
               CikguAI
             </div>
+            <span
+              title={t.learnHeading?.includes('Apa') ? `${stats.streak || 0} Hari Streak` : `${stats.streak || 0} Day Streak`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                background: (stats.streak || 0) > 0 ? '#fff7ed' : '#f8fafc',
+                color: (stats.streak || 0) > 0 ? '#c2410c' : '#64748b',
+                border: `1px solid ${(stats.streak || 0) > 0 ? '#fdba74' : '#e2e8f0'}`,
+                borderRadius: '999px',
+                padding: '3px 10px',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'default',
+              }}
+            >
+              🔥 {stats.streak || 0}
+            </span>
           </div>
 
           <div className="nav-actions">
@@ -1630,7 +1961,6 @@ export default function App() {
               {userData.username || 'Student'}?
             </strong>
           </h1>
-
           <div className="floating-mode-grid">
             {['Topic', 'Exam Prep', 'Homework'].map((mode) => (
               <button
@@ -1687,6 +2017,56 @@ export default function App() {
                     ✕
                   </button>
                 )}
+              </div>
+            )}
+            {attachedFileName && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  color: '#1d4ed8',
+                  borderRadius: '999px',
+                  padding: '4px 12px',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  marginTop: '8px',
+                  maxWidth: '100%',
+                }}
+              >
+                <span>📎</span>
+                <span
+                  style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    maxWidth: '240px',
+                  }}
+                >
+                  {attachedFileName}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachedFileName('');
+                    setAttachedFileData(null);
+                    if (attachedFileRef) attachedFileRef.current = null;
+                  }}
+                  title="Buang fail"
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#1d4ed8',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: '0 2px',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  ✕
+                </button>
               </div>
             )}
 
@@ -2813,6 +3193,21 @@ export default function App() {
     }
   };
   const renderLessonToBoard = async (ed, lessonData, startX = 90, startY = 80, isFirst = true, questionNum = 1) => {
+    if (lessonData && (lessonData.formula_or_rule || lessonData.example_text)) {
+      setSessionNotes((prev) => {
+        const signature = `${lessonData.formula_or_rule || ''}|${lessonData.example_text || ''}`;
+        if (prev.some((item) => item.signature === signature)) return prev;
+        return [
+          ...prev,
+          {
+            signature,
+            rule: lessonData.formula_or_rule || '',
+            example: lessonData.example_text || '',
+            mcq: Array.isArray(lessonData.mcq_options) ? lessonData.mcq_options : [],
+          },
+        ];
+      });
+    }
     let currentY = startY;
 
     if (isFollowingTutor) {
@@ -3083,48 +3478,62 @@ export default function App() {
           maxWidth: 480,
         });
 
-        if (lessonData.target_word && !isMcqQuestion && !lessonData.example_text.includes('_____')) {
-          const sentence = lessonData.example_text;
+        if (lessonData.target_word && lessonData.example_text && !lessonData.example_text.includes('_____')) {
           const target = lessonData.target_word.trim();
-          const idx = sentence.toLowerCase().indexOf(target.toLowerCase());
+          const fullText = lessonData.example_text;
+          const matchIndex = fullText.toLowerCase().indexOf(target.toLowerCase());
 
-          if (idx !== -1) {
-            const MAX_CHARS_PER_LINE = 54;
-            const words = sentence.split(' ');
+          if (matchIndex !== -1) {
+            // Cari shape teks example_text yang baru dilukis pada kedudukan startX, currentY
+            const allShapes = ed.getCurrentPageShapes();
+            const textShape = [...allShapes]
+              .reverse()
+              .find((s) => s.type === 'text' && Math.abs(s.x - startX) < 10 && Math.abs(s.y - currentY) < 10);
+
+            const bounds = textShape ? ed.getShapePageBounds(textShape.id) : null;
+            const totalRenderedWidth = bounds ? bounds.width : 480;
+            const totalRenderedHeight = bounds ? bounds.height : 36;
+
+            // Pecahkan teks kepada baris mengikut nisbah lebar sebenar Tldraw
+            const words = fullText.split(' ');
             const lines = [];
             let currentLine = '';
+            const maxCharsPerLine = Math.max(25, Math.floor(fullText.length / Math.max(1, Math.round(totalRenderedHeight / 34))));
 
             for (const w of words) {
-              const candidate = currentLine ? `${currentLine} ${w}` : w;
-              if (candidate.length > MAX_CHARS_PER_LINE && currentLine) {
+              if ((currentLine + ' ' + w).trim().length > maxCharsPerLine && currentLine) {
                 lines.push(currentLine);
                 currentLine = w;
               } else {
-                currentLine = candidate;
+                currentLine = (currentLine + ' ' + w).trim();
               }
             }
             if (currentLine) lines.push(currentLine);
 
+            // Cari di baris mana target_word berada
+            let charCount = 0;
             let lineIdx = 0;
             let textBeforeTarget = '';
-            let runningIndex = 0;
-
             for (let i = 0; i < lines.length; i++) {
-              const lineStr = lines[i];
-              const posInLine = lineStr.toLowerCase().indexOf(target.toLowerCase());
-              if (posInLine !== -1 && idx >= runningIndex - 2) {
+              const lineStart = fullText.indexOf(lines[i], charCount);
+              const lineEnd = lineStart + lines[i].length;
+              if (matchIndex >= lineStart && matchIndex < lineEnd) {
                 lineIdx = i;
-                textBeforeTarget = lineStr.slice(0, posInLine);
+                textBeforeTarget = lines[i].slice(0, matchIndex - lineStart);
                 break;
               }
-              runningIndex += lineStr.length + 1;
+              charCount = lineEnd;
             }
 
-            const CHAR_WIDTH = 8.4;
-            const LINE_HEIGHT = 28;
-            const circleX = startX + textBeforeTarget.length * CHAR_WIDTH - 6;
-            const circleY = currentY + lineIdx * LINE_HEIGHT - 1;
-            const circleW = Math.max(46, target.length * CHAR_WIDTH + 14);
+            const lineStr = lines[lineIdx] || fullText;
+            const actualLineWidth = Math.min(totalRenderedWidth, lineStr.length * 10.2);
+            const beforeRatio = lineStr.length > 0 ? textBeforeTarget.length / lineStr.length : 0;
+            const targetRatio = lineStr.length > 0 ? target.length / lineStr.length : 0.2;
+
+            const lineHeight = totalRenderedHeight / Math.max(1, lines.length);
+            const circleX = startX + beforeRatio * actualLineWidth - 6;
+            const circleY = currentY + lineIdx * lineHeight;
+            const circleW = Math.max(44, targetRatio * actualLineWidth + 14);
 
             ed.createShape({
               type: 'geo',
@@ -3133,7 +3542,7 @@ export default function App() {
               props: {
                 geo: 'ellipse',
                 w: circleW,
-                h: 32,
+                h: Math.max(34, lineHeight),
                 color: 'red',
                 fill: 'none',
                 dash: 'draw',
@@ -3187,7 +3596,9 @@ export default function App() {
       }
     }
 
-    if (options.length > 0) {
+    if (eliminated.length === 0) {
+      setHasActiveMcq(options.length > 0);
+    } if (options.length > 0) {
       const colWidths = 232;
       const boxHeight = 40;
       const gapX = 16;
@@ -3235,6 +3646,10 @@ export default function App() {
       }
 
       activeMcqBoxesRef.current = newBoxes;
+      activeMcqBoxesRef.current.meta = {
+        question: lessonData.example_text || lessonData.check_question || '',
+        options: options.map((opt, idx) => `${['A', 'B', 'C', 'D'][idx]}. ${String(opt)}`),
+      };
 
       const totalRows = Math.ceil(options.length / 2);
       currentY += totalRows * (boxHeight + gapY) + 14;
@@ -3325,18 +3740,30 @@ export default function App() {
         speakAndWait(lessonData.follow_up_question),
       ]);
     }
-
+    activeColPosRef.current = { x: startX, bottomY: currentY + 24 };
     setPenPos(null);
   };
   const runWhiteboardSequence = async (editorInstance) => {
     const ed = editorInstance || boardEditor;
     if (!ed || isWritingRef.current) return;
+    if (isDailyLimitReached) {
+      alert(
+        isBM
+          ? 'Had pembelajaran percuma 60 minit untuk hari ini telah tamat. Naik taraf ke Pelan yang lain untuk akses tanpa had, atau kembali esok!'
+          : 'Your 60-minute free daily learning limit has been reached. Upgrade to other Plan for unlimited access, or come back tomorrow!'
+      );
+      setStep(5);
+      return;
+    }
     isWritingRef.current = true;
 
     try {
       const existingIds = Array.from(ed.getCurrentPageShapeIds());
       if (existingIds.length > 0) ed.deleteShapes(existingIds);
       setBoardTurnCount(0);
+      questionNumRef.current = 1;
+      setHasActiveMcq(false);
+      recordStudyProgress();
 
       setCurrentSubtitle(
         isBM
@@ -3379,10 +3806,15 @@ export default function App() {
           attachedUrl: activeUrl,
         });
         const aiData = result.data;
+        const firstMcq =
+          Array.isArray(aiData.mcq_options) && aiData.mcq_options.length > 0
+            ? ` | Pilihan MCQ: ${aiData.mcq_options.join(' | ')}`
+            : '';
+
         setChatHistory([
           {
             sender: 'tutor',
-            text: `[Sudah ditulis di papan: ${aiData.example_text} | ${aiData.meaning_or_takeaway}] ${aiData.tutor_speech} ${aiData.follow_up_question || ''}`,
+            text: `[Sudah ditulis di papan: ${aiData.example_text}${firstMcq} | ${aiData.meaning_or_takeaway}] ${aiData.tutor_speech} ${aiData.follow_up_question || ''}`,
           },
         ]);
 
@@ -3424,6 +3856,14 @@ export default function App() {
     if (e && e.preventDefault) e.preventDefault();
     const reply = (overrideText !== null ? overrideText : studentReply).trim();
     if (!reply || !boardEditor || isWritingRef.current) return;
+    if (isDailyLimitReached) {
+      alert(
+        isBM ? 'Had pembelajran percuma 60 minit untuk hari ini telah tamat. Naik taraf ke Pelan lain untuk akses tanpa had, atau kembali esok!'
+          : 'Your 60-minute free daily learning limit has been reached. Upgrade to other Plan for unlimited access, or come back tomorrow!'
+      );
+      setStep(5);
+      return;
+    }
 
     isWritingRef.current = true;
     if (overrideText === null) setStudentReply('');
@@ -3532,11 +3972,17 @@ export default function App() {
 
   const handleRequestHint = async () => {
     if (!boardEditor || isWritingRef.current) return;
+
+    const meta = activeMcqBoxesRef.current?.meta;
+    const contextText = meta?.options?.length
+      ? `\n[Soalan Semasa: "${meta.question}" | Pilihan MCQ sebenar: ${meta.options.join(' | ')}]`
+      : '';
+
     await handleStudentSubmit(
       null,
-      isBM
-        ? 'Minta klu 50:50! Potong 2 jawapan yang salah dan terangkan mengapa kedua-duanya salah, jangan beritahu jawapan betul lagi.'
-        : '50:50 Hint please! Eliminate 2 wrong options and explain why they are wrong, do not reveal the final answer yet.'
+      (isBM
+        ? 'Minta klu 50:50! Rujuk Pilihan MCQ sebenar di bawah, kenal pasti jawapan betul dahulu (JANGAN potong jawapan betul), kemudian potong 2 jawapan yang SALAH dan terangkan mengapa kedua-duanya salah berdasarkan teks sebenar pilihan tersebut.'
+        : '50:50 Hint please! Refer to the exact MCQ options below, identify the correct answer first (DO NOT eliminate it), then eliminate 2 WRONG options and explain why they are wrong using their exact wording.') + contextText
     );
   };
 
@@ -3577,11 +4023,16 @@ export default function App() {
       });
 
       const aiData = result.data;
+      const mcqSummary =
+        Array.isArray(aiData.mcq_options) && aiData.mcq_options.length > 0
+          ? ` | Pilihan MCQ: ${aiData.mcq_options.join(' | ')}`
+          : '';
+
       setChatHistory([
         ...updatedHistory,
         {
           sender: 'tutor',
-          text: `[Sudah ditulis di papan: ${aiData.example_text} | ${aiData.meaning_or_takeaway}] ${aiData.tutor_speech} ${aiData.follow_up_question || ''}`,
+          text: `[Sudah ditulis di papan: ${aiData.example_text}${mcqSummary} | ${aiData.meaning_or_takeaway}] ${aiData.tutor_speech} ${aiData.follow_up_question || ''}`,
         },
       ]);
 
@@ -3660,18 +4111,126 @@ export default function App() {
           padding: '4px 6px',
         }}
       >
-        <button
-          type="button"
-          className="cikguai-circle-btn"
-          title={isBM ? 'Simpan Nota (PNG)' : 'Export Notes (PNG)'}
-          onClick={handleExportBoard}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-        </button>
+        {isFreePlan && (
+          <button
+            type="button"
+            onClick={() => setStep(5)}
+            title={isBM ? 'Had percuma 60 minit sehari — Klik untuk naik taraf' : 'Free 60 min/day limit — Click to upgrade'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '6px 12px',
+              borderRadius: '999px',
+              border: `1px solid ${remainingFreeSeconds <= 600 ? '#fdba74' : '#bfdbfe'}`,
+              background: remainingFreeSeconds <= 600 ? '#fff7ed' : '#eff6ff',
+              color: remainingFreeSeconds <= 600 ? '#c2410c' : '#1d4ed8',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              marginRight: '8px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>⏳</span>
+            <span>
+              {Math.ceil(remainingFreeSeconds / 60)} {isBM ? 'min baki' : 'min left'}
+            </span>
+          </button>
+        )}
+        <div style={{ position: 'relative', display: 'inline-block' }}>
+          <button
+            type="button"
+            className="cikguai-circle-btn"
+            title={isBM ? 'Muat Turun Nota' : 'Export Notes'}
+            onClick={() => setShowDownloadMenu((prev) => !prev)}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </button>
+
+          {showDownloadMenu && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '115%',
+                right: 0,
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                boxShadow: '0 8px 20px rgba(15, 23, 42, 0.12)',
+                padding: '6px',
+                minWidth: '195px',
+                zIndex: 999,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDownloadMenu(false);
+                  handleExportBoard();
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  width: '100%',
+                  textAlign: 'left',
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '8px 10px',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  color: '#1e293b',
+                  cursor: 'pointer',
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = '#f1f5f9')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+              >
+                <span>🖼️</span>
+                <span>{isBM ? 'Simpan Papan (PNG)' : 'Save Board (PNG)'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDownloadMenu(false);
+                  handleExportWorksheetPDF();
+                }}
+                disabled={sessionNotes.length === 0}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  width: '100%',
+                  textAlign: 'left',
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '8px 10px',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  color: sessionNotes.length === 0 ? '#94a3b8' : '#1d4ed8',
+                  cursor: sessionNotes.length === 0 ? 'not-allowed' : 'pointer',
+                }}
+                onMouseEnter={(e) => {
+                  if (sessionNotes.length > 0) e.currentTarget.style.background = '#eff6ff';
+                }}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+              >
+                <span>📄</span>
+                <span>{isBM ? 'Lembaran Kerja (PDF)' : 'Worksheet (PDF)'}</span>
+              </button>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className="cikguai-circle-btn"
@@ -3962,27 +4521,29 @@ export default function App() {
                 color: '#0f172a',
               }}
             />
-            <button
-              type="button"
-              onClick={handleRequestHint}
-              title={isBM ? 'Minta Klu 50:50 (Potong 2 Jawapan Salah)' : '50:50 Hint (Eliminate 2 Wrong Options)'}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                background: '#fef9c3',
-                color: '#854d0e',
-                border: '1px solid #fde047',
-                borderRadius: '999px',
-                padding: '4px 10px',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              💡 {isBM ? 'Klu' : 'Hint'}
-            </button>
+            {hasActiveMcq && (
+              <button
+                type="button"
+                onClick={handleRequestHint}
+                title={isBM ? 'Minta Klu 50:50 (Potong 2 Jawapan Salah)' : '50:50 Hint (Eliminate 2 Wrong Options)'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  background: '#fef9c3',
+                  color: '#854d0e',
+                  border: '1px solid #fde047',
+                  borderRadius: '999px',
+                  padding: '4px 10px',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                💡 {isBM ? 'Klu' : 'Hint'}
+              </button>
+            )}
             <button
               type="submit"
               className="cikguai-circle-btn"
