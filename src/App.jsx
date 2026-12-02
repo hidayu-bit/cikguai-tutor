@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import './App.css';
+import { supabase } from './supabaseClient';
 import { Tldraw, toRichText, createShapeId, AssetRecordType } from 'tldraw';
 import 'tldraw/tldraw.css';
 import curriculumKB from './data/curriculum_kb.json';
@@ -550,6 +551,11 @@ export default function App() {
   const [showTranscript, setShowTranscript] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [studentReply, setStudentReply] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef(null);
+  const spokenTextRef = useRef('');
+  const manualStopRef = useRef(false);
+
   const [chatHistory, setChatHistory] = useState([]);
   const [boardTurnCount, setBoardTurnCount] = useState(0);
   const [hasStartedWriting, setHasStartedWriting] = useState(false);
@@ -587,47 +593,124 @@ export default function App() {
     mic_on_default: false,
     preferred_tutor: 'Marcel',
   });
+  const prevSpeakingRef = useRef(null);
+
+  useEffect(() => {
+    if (
+      step === 8 &&
+      lessonIntroPhase === 'board' &&
+      userData.mic_on_default &&
+      prevSpeakingRef.current &&
+      !speakingTutor &&
+      !isListening &&
+      !isWritingRef.current &&
+      !isMuted
+    ) {
+      const timer = setTimeout(() => {
+        toggleMicrophone();
+      }, 450);
+      return () => clearTimeout(timer);
+    }
+    prevSpeakingRef.current = speakingTutor;
+  }, [speakingTutor, step, lessonIntroPhase, userData.mic_on_default, isListening, isMuted]);
 
   const FREE_DAILY_LIMIT_SECONDS = 3600; // 1 jam (60 minit) sehari untuk pelan Free
   const usageStorageKey = `cikguai_daily_usage_${(userData?.email || 'guest').toLowerCase().trim()}`;
 
   const [dailyUsageSeconds, setDailyUsageSeconds] = useState(0);
 
-  // Muat semula baki masa setiap kali e-mel pengguna bertukar (log masuk / daftar akaun lain)
+  // 1. Muat semula baki masa dari Supabase (dan fallback ke localStorage) apabila pengguna bertukar
   useEffect(() => {
-    try {
-      const todayKey = new Date().toISOString().slice(0, 10);
-      const saved = JSON.parse(localStorage.getItem(usageStorageKey) || '{}');
-      setDailyUsageSeconds(saved.date === todayKey ? Number(saved.seconds || 0) : 0);
-    } catch {
-      setDailyUsageSeconds(0);
-    }
-  }, [usageStorageKey]);
+    let isMounted = true;
+    const todayKey = new Date().toISOString().slice(0, 10);
+
+    const loadDailyUsage = async () => {
+      // Baca localStorage dahulu supaya paparan segera muncul
+      let localSeconds = 0;
+      try {
+        const saved = JSON.parse(localStorage.getItem(usageStorageKey) || '{}');
+        localSeconds = saved.date === todayKey ? Number(saved.seconds || 0) : 0;
+        if (isMounted) setDailyUsageSeconds(localSeconds);
+      } catch {
+        if (isMounted) setDailyUsageSeconds(0);
+      }
+
+      // Jika pengguna mempunyai ID Supabase, semak baki terkini dari jadual daily_usage
+      if (userData?.id) {
+        try {
+          const { data, error } = await supabase
+            .from('daily_usage')
+            .select('seconds_used')
+            .eq('user_id', userData.id)
+            .eq('usage_date', todayKey)
+            .maybeSingle();
+
+          if (!error && data && isMounted) {
+            const dbSeconds = Number(data.seconds_used || 0);
+            const syncedSeconds = Math.max(localSeconds, dbSeconds);
+            setDailyUsageSeconds(syncedSeconds);
+            localStorage.setItem(
+              usageStorageKey,
+              JSON.stringify({ date: todayKey, seconds: syncedSeconds })
+            );
+          }
+        } catch (err) {
+          console.error('Error loading daily usage from Supabase:', err);
+        }
+      }
+    };
+
+    loadDailyUsage();
+    return () => { isMounted = false; };
+  }, [usageStorageKey, userData?.id]);
 
   const isFreePlan = !userData?.subscription_plan || userData.subscription_plan === 'Free';
   const remainingFreeSeconds = Math.max(0, FREE_DAILY_LIMIT_SECONDS - dailyUsageSeconds);
   const isDailyLimitReached = isFreePlan && remainingFreeSeconds <= 0;
 
+  // 2. Kira masa setiap 5 saat & simpan ke Supabase setiap 15 saat
   useEffect(() => {
     if (!isFreePlan || !boardEditor || isDailyLimitReached) return;
 
+    let tickCount = 0;
     const interval = setInterval(() => {
       if (document.hidden) return;
+      tickCount += 1;
+
       setDailyUsageSeconds((prev) => {
         const todayKey = new Date().toISOString().slice(0, 10);
         const next = Math.min(FREE_DAILY_LIMIT_SECONDS, prev + 5);
+
         try {
           localStorage.setItem(
             usageStorageKey,
             JSON.stringify({ date: todayKey, seconds: next })
           );
         } catch { }
+
+        // Simpan ke Supabase setiap 15 saat (3 kitaran) atau apabila had tamat
+        if (userData?.id && (tickCount % 3 === 0 || next >= FREE_DAILY_LIMIT_SECONDS)) {
+          supabase
+            .from('daily_usage')
+            .upsert(
+              {
+                user_id: userData.id,
+                usage_date: todayKey,
+                seconds_used: next,
+              },
+              { onConflict: 'user_id,usage_date' }
+            )
+            .then(({ error }) => {
+              if (error) console.error('Error syncing daily usage:', error);
+            });
+        }
+
         return next;
       });
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [isFreePlan, boardEditor, isDailyLimitReached, usageStorageKey]);
+  }, [isFreePlan, boardEditor, isDailyLimitReached, usageStorageKey, userData?.id]);
 
   const lang = userData.preferred_language === 'Bahasa Melayu' ? 'Bahasa Melayu' : 'English';
   const t = UI_TEXT[lang];
@@ -685,16 +768,83 @@ export default function App() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     setError('');
     if (nextStep) setStep(nextStep);
+
+    // Kemas kini perubahan profil ke Supabase menggunakan e-mel (berfungsi walaupun sesi lama tiada id)
+    const cleanEmail = (updated.email || '').trim().toLowerCase();
+    if (cleanEmail && cleanEmail.includes('@')) {
+      supabase
+        .from('profiles')
+        .update({
+          username: updated.username || cleanEmail.split('@')[0],
+          grade_level: updated.grade_level || 'Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)',
+          preferred_language: updated.preferred_language || 'English',
+          tutor_name: updated.preferred_tutor || 'Marcel',
+          plan_tier: (updated.subscription_plan || 'Free').toLowerCase(),
+          parent_email: (updated.parent_email || '').trim().toLowerCase() || null,
+          last_active_at: new Date().toISOString(),
+        })
+        .eq('email', cleanEmail)
+        .then(({ error }) => {
+          if (error) console.error('Error updating profile in Supabase:', error);
+        });
+    }
   };
 
   // PAGE 1
-  const handleEmailLogin = (e) => {
+  const handleEmailLogin = async (e) => {
     e.preventDefault();
-    if (!userData.email.trim() || !userData.email.includes('@')) {
+    const cleanEmail = userData.email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
       setError('Please enter a valid email address.');
       return;
     }
-    updateAndSave({ email: userData.email.trim() }, 2);
+
+    try {
+      // 1. Semak jika profil sudah wujud dalam Supabase
+      let { data: profile, error: fetchError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('email', cleanEmail)
+        .maybeSingle();
+
+      if (fetchError) throw fetchError;
+
+      // 2. Jika pengguna baru, cipta profil dalam Supabase
+      if (!profile) {
+        const defaultName = cleanEmail.split('@')[0];
+        const { data: newProfile, error: insertError } = await supabase
+          .from('profiles')
+          .insert([{ email: cleanEmail, username: defaultName }])
+          .select()
+          .single();
+
+        if (insertError) throw insertError;
+        profile = newProfile;
+      }
+
+      // 3. Simpan data profil & ID pangkalan data ke state React (sokong Free, Weekly, Monthly, Annual)
+      const formattedPlan = profile.plan_tier
+        ? profile.plan_tier.charAt(0).toUpperCase() + profile.plan_tier.slice(1)
+        : 'Free';
+
+      updateAndSave(
+        {
+          id: profile.id,
+          email: profile.email,
+          username: profile.username || userData.username,
+          grade_level: profile.grade_level || userData.grade_level,
+          preferred_language: profile.preferred_language || userData.preferred_language,
+          preferred_tutor: profile.tutor_name || userData.preferred_tutor,
+          subscription_plan: formattedPlan,
+          parent_email: profile.parent_email || userData.parent_email || '',
+        },
+        2
+      );
+    } catch (err) {
+      console.error('Supabase login error:', err);
+      // Fallback ke localStorage jika sambungan terganggu
+      updateAndSave({ email: cleanEmail }, 2);
+    }
   };
 
   // PAGE 2
@@ -2974,6 +3124,7 @@ export default function App() {
 
       if (window.currentTutorAudio) {
         window.currentTutorAudio.pause();
+        window.currentTutorAudio.src = '';
         window.currentTutorAudio = null;
       }
       if ('speechSynthesis' in window) {
@@ -2982,9 +3133,13 @@ export default function App() {
 
       setSpeakingTutor(selectedTutor);
       try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 12000);
+
         const res = await fetch('http://localhost:8000/api/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             text,
             tutor: selectedTutor,
@@ -2992,7 +3147,9 @@ export default function App() {
             speed: userData.speech_speed || 1.0,
           }),
         });
-        if (!res.ok) throw new Error('TTS server unavailable');
+        clearTimeout(timeoutId);
+
+        if (!res.ok) throw new Error('TTS server error');
         const blob = await res.blob();
         const audioUrl = URL.createObjectURL(blob);
         const audio = new Audio(audioUrl);
@@ -3009,27 +3166,8 @@ export default function App() {
           audio.play().catch(done);
         });
       } catch {
-        if ('speechSynthesis' in window) {
-          await new Promise((resolve) => {
-            const utterance = new SpeechSynthesisUtterance(text);
-            const bmMode = userData.preferred_language === 'Bahasa Melayu';
-            utterance.lang = bmMode ? 'ms-MY' : 'en-US';
-            utterance.rate = userData.speech_speed || 1.0;
-            utterance.pitch = selectedTutor === 'Ruby' ? 1.25 : 0.92;
-            const chosenVoice = pickTutorVoice(selectedTutor, bmMode);
-            if (chosenVoice) utterance.voice = chosenVoice;
-
-            const done = () => {
-              setSpeakingTutor(null);
-              resolve();
-            };
-            utterance.onend = done;
-            utterance.onerror = done;
-            window.speechSynthesis.speak(utterance);
-          });
-        } else {
-          setSpeakingTutor(null);
-        }
+        // Elakkan suara robot pelayar bercampur ketika rangkaian tergendala seketika
+        setSpeakingTutor(null);
       }
     };
 
@@ -3878,17 +4016,21 @@ export default function App() {
         await new Promise((r) => setTimeout(r, 460));
       }
 
+      const isHintRequest =
+        typeof reply === 'string' &&
+        (reply.startsWith('Minta klu 50:50!') || reply.startsWith('50:50 Hint please!'));
+
       await writeAnimatedText(boardEditor, {
         x: nextX,
         y: nextY,
-        text:
-          overrideText !== null
-            ? isBM
-              ? '💡 Minta Klu (50:50)'
-              : '💡 50:50 Hint'
-            : isBM
-              ? `Jawapan: "${reply}"`
-              : `Your turn: "${reply}"`, size: 's',
+        text: isHintRequest
+          ? isBM
+            ? '💡 Minta Klu (50:50)'
+            : '💡 50:50 Hint'
+          : isBM
+            ? `Jawapan: "${reply}"`
+            : `Your turn: "${reply}"`,
+        size: 's',
         color: 'blue',
         maxWidth: 480,
       });
@@ -3941,6 +4083,86 @@ export default function App() {
     } finally {
       isWritingRef.current = false;
     }
+  };
+
+  const toggleMicrophone = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert(
+        isBM
+          ? 'Pelayar anda tidak menyokong pengecaman suara. Sila gunakan Google Chrome atau Microsoft Edge.'
+          : 'Your browser does not support speech recognition. Please use Google Chrome or Microsoft Edge.'
+      );
+      return;
+    }
+
+    // Jika sedang mendengar -> pengguna tekan butang STOP -> hentikan rakaman & hantar teks
+    if (isListening && recognitionRef.current) {
+      manualStopRef.current = true;
+      recognitionRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+
+    // Hentikan audio cikgu supaya tidak mengganggu mikrofon
+    if (window.currentTutorAudio) {
+      window.currentTutorAudio.pause();
+      window.currentTutorAudio = null;
+    }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setSpeakingTutor(null);
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = userData.preferred_language === 'Bahasa Melayu' ? 'ms-MY' : 'en-US';
+    recognition.interimResults = true;
+    recognition.continuous = true; // Terus mendengar sehingga butang Stop ditekan
+
+    spokenTextRef.current = studentReply ? studentReply.trim() + ' ' : '';
+    manualStopRef.current = false;
+
+    recognition.onstart = () => {
+      setIsListening(true);
+      setCurrentSubtitle(
+        isBM
+          ? '🎙️ Sedang mendengar... Tekan butang Stop (⏹️) untuk hantar'
+          : '🎙️ Listening... Press Stop (⏹️) to send'
+      );
+    };
+
+    recognition.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          spokenTextRef.current += transcript + ' ';
+        } else {
+          interim += transcript;
+        }
+      }
+      setStudentReply((spokenTextRef.current + interim).trim());
+    };
+
+    recognition.onerror = (event) => {
+      if (event.error !== 'aborted') {
+        console.error('Speech recognition error:', event.error);
+      }
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+      const finalSpoken = spokenTextRef.current.trim();
+      // Hantar HANYA apabila pengguna menekan butang Stop
+      if (manualStopRef.current && finalSpoken) {
+        spokenTextRef.current = '';
+        manualStopRef.current = false;
+        setStudentReply('');
+        handleStudentSubmit(null, finalSpoken);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
   };
 
   const handleExportBoard = async () => {
@@ -4482,6 +4704,7 @@ export default function App() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
           <button
             type="button"
+            onClick={toggleMicrophone}
             className="cikguai-icon-pill"
             style={{
               width: '44px',
@@ -4491,10 +4714,18 @@ export default function App() {
               justifyContent: 'center',
               cursor: 'pointer',
               fontSize: '1.05rem',
+              background: isListening ? '#fee2e2' : '#ffffff',
+              border: isListening ? '2px solid #ef4444' : undefined,
+              boxShadow: isListening ? '0 0 0 4px rgba(239, 68, 68, 0.2)' : undefined,
+              transition: 'all 0.2s ease',
             }}
-            title={isBM ? 'Bercakap' : 'Microphone'}
+            title={
+              isListening
+                ? isBM ? 'Berhenti mendengar' : 'Stop listening'
+                : isBM ? 'Tekan untuk bercakap' : 'Click to speak'
+            }
           >
-            🎙️
+            {isListening ? '🔴' : '🎙️'}
           </button>
 
           <form
