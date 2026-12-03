@@ -4728,68 +4728,116 @@ export default function App() {
             {isListening ? '🔴' : '🎙️'}
           </button>
 
-          <form
-            onSubmit={handleStudentSubmit}
-            className="cikguai-icon-pill"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              padding: '4px 6px 4px 16px',
-              gap: '0.4rem',
-            }}
-          >
-            <input
-              type="text"
-              value={studentReply}
-              onChange={(e) => setStudentReply(e.target.value)}
-              placeholder={isBM ? 'Taip jawapan atau soalan...' : 'Type your answer or question...'}
-              style={{
-                border: 'none',
-                outline: 'none',
-                background: 'transparent',
-                fontSize: '0.86rem',
-                width: '210px',
-                color: '#0f172a',
-              }}
-            />
-            {hasActiveMcq && (
-              <button
-                type="button"
-                onClick={handleRequestHint}
-                title={isBM ? 'Minta Klu 50:50 (Potong 2 Jawapan Salah)' : '50:50 Hint (Eliminate 2 Wrong Options)'}
+          {/* Pembungkus menegak supaya cip duduk di atas kotak input */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+            {/* Quick-Reply Suggestion Chips */}
+            {lessonIntroPhase === 'board' && !speakingTutor && (
+              <div
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  background: '#fef9c3',
-                  color: '#854d0e',
-                  border: '1px solid #fde047',
-                  borderRadius: '999px',
-                  padding: '4px 10px',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
+                  display: 'flex',
+                  gap: '8px',
+                  justifyContent: 'flex-end',
+                  flexWrap: 'wrap',
                 }}
               >
-                💡 {isBM ? 'Klu' : 'Hint'}
-              </button>
+                {(isBM
+                  ? ['Faham, teruskan', 'Beri contoh lain', 'Ulang semula']
+                  : ['Understood, continue', 'Give another example', 'Repeat that']
+                ).map((chipText) => (
+                  <button
+                    key={chipText}
+                    type="button"
+                    onClick={() => handleStudentSubmit(null, chipText)}
+                    style={{
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '999px',
+                      padding: '6px 14px',
+                      fontSize: '0.82rem',
+                      fontWeight: 500,
+                      color: '#334155',
+                      cursor: 'pointer',
+                      boxShadow: '0 2px 6px rgba(15, 23, 42, 0.06)',
+                      transition: 'all 0.15s ease',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = '#f1f5f9';
+                      e.currentTarget.style.borderColor = '#94a3b8';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = '#ffffff';
+                      e.currentTarget.style.borderColor = '#cbd5e1';
+                    }}
+                  >
+                    {chipText}
+                  </button>
+                ))}
+              </div>
             )}
-            <button
-              type="submit"
-              className="cikguai-circle-btn"
+
+            <form
+              onSubmit={handleStudentSubmit}
+              className="cikguai-icon-pill"
               style={{
-                background: '#0f172a',
-                color: '#ffffff',
-                width: '32px',
-                height: '32px',
-                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                padding: '4px 6px 4px 16px',
+                gap: '0.4rem',
               }}
-              title={isBM ? 'Hantar' : 'Send'}
             >
-              →
-            </button>
-          </form>
+              <input
+                type="text"
+                value={studentReply}
+                onChange={(e) => setStudentReply(e.target.value)}
+                placeholder={isBM ? 'Taip jawapan atau soalan...' : 'Type your answer or question...'}
+                style={{
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
+                  fontSize: '0.86rem',
+                  width: '210px',
+                  color: '#0f172a',
+                }}
+              />
+              {hasActiveMcq && (
+                <button
+                  type="button"
+                  onClick={handleRequestHint}
+                  title={isBM ? 'Minta Klu 50:50 (Potong 2 Jawapan Salah)' : '50:50 Hint (Eliminate 2 Wrong Options)'}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    background: '#fef9c3',
+                    color: '#854d0e',
+                    border: '1px solid #fde047',
+                    borderRadius: '999px',
+                    padding: '4px 10px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  💡 {isBM ? 'Klu' : 'Hint'}
+                </button>
+              )}
+              <button
+                type="submit"
+                className="cikguai-circle-btn"
+                style={{
+                  background: '#0f172a',
+                  color: '#ffffff',
+                  width: '32px',
+                  height: '32px',
+                  fontWeight: 700,
+                }}
+                title={isBM ? 'Hantar' : 'Send'}
+              >
+                →
+              </button>
+            </form>
+          </div>
         </div>
       </div>
 
