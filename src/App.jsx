@@ -5,6 +5,7 @@ import { Tldraw, toRichText, createShapeId, AssetRecordType } from 'tldraw';
 import 'tldraw/tldraw.css';
 import curriculumKB from './data/curriculum_kb.json';
 import { generateWhiteboardLesson } from './services/aiTutor';
+import AuthScreen from './Authscreen';
 
 const STORAGE_KEY = 'cikguai_user';
 
@@ -294,20 +295,17 @@ export default function App() {
   const [boardEditor, setBoardEditor] = useState(null);
   const activeMcqBoxesRef = useRef({});
   const [hasActiveMcq, setHasActiveMcq] = useState(false);
-  const [stats, setStats] = useState(() => {
-    try {
-      const saved = localStorage.getItem('cikguai_stats');
-      if (saved) return JSON.parse(saved);
-    } catch (e) { }
-    return {
-      streak: 0,
-      lastStudyDate: '',
-      lastActiveAt: '',
-      parentEmail: '',
-      correctCount: 0,
-      noHintCorrectCount: 0,
-    };
-  });
+
+  const defaultStats = {
+    streak: 0,
+    lastStudyDate: '',
+    lastActiveAt: '',
+    parentEmail: '',
+    correctCount: 0,
+    noHintCorrectCount: 0,
+  };
+
+  const [stats, setStats] = useState(defaultStats);
 
   const recordStudyProgress = () => {
     const nowIso = new Date().toISOString();
@@ -326,13 +324,72 @@ export default function App() {
         lastActiveAt: nowIso,
       };
       try {
-        localStorage.setItem('cikguai_stats', JSON.stringify(updated));
+        localStorage.setItem('statsStorageKey', JSON.stringify(updated));
       } catch (e) { }
       return updated;
     });
   };
   const [sessionNotes, setSessionNotes] = useState([]);
   const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackComment, setFeedbackComment] = useState('');
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [feedbackSentSuccess, setFeedbackSentSuccess] = useState(false);
+
+  // Pick a consistent cute flat animal avatar per student email
+  const getStudentAnimalAvatar = (emailStr) => {
+    const animals = [
+      { emoji: '🦊', bg: '#ccfbf1', border: '#5eead4' }, // Fox on teal
+      { emoji: '🐼', bg: '#fce7f3', border: '#f9a8d4' }, // Panda on pink
+      { emoji: '🐻', bg: '#fbcfe8', border: '#f472b6' }, // Bear on rose
+      { emoji: '🦉', bg: '#dbeafe', border: '#93c5fd' }, // Owl on blue
+      { emoji: '🐵', bg: '#fef3c7', border: '#fcd34d' }, // Monkey on yellow
+      { emoji: '🦌', bg: '#dcfce7', border: '#86efac' }, // Deer on lime
+      { emoji: '🐥', bg: '#cffafe', border: '#67e8f9' }, // Duck on cyan
+      { emoji: '🐝', bg: '#ecfccb', border: '#bef264' }, // Bee on green
+      { emoji: '🐿️', bg: '#f3e8ff', border: '#d8b4fe' }, // Squirrel on purple
+    ];
+    const clean = (emailStr || 'student').toLowerCase().trim();
+    let hash = 0;
+    for (let i = 0; i < clean.length; i++) {
+      hash = clean.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return animals[Math.abs(hash) % animals.length];
+  };
+
+  const handleSubmitFeedback = async (e) => {
+    e.preventDefault();
+    if (!feedbackRating) return;
+    setFeedbackSubmitting(true);
+
+    try {
+      const { error } = await supabase.from('user_feedback').insert([
+        {
+          user_email: (userData?.email || 'student@cikguai.com').toLowerCase().trim(),
+          username: userData?.username || 'Student',
+          rating: feedbackRating,
+          comment: feedbackComment.trim(),
+        },
+      ]);
+
+      if (error) throw error;
+
+      setFeedbackSentSuccess(true);
+      setTimeout(() => {
+        setShowFeedbackModal(false);
+        setFeedbackSentSuccess(false);
+        setFeedbackComment('');
+        setFeedbackRating(5);
+      }, 1400);
+    } catch (err) {
+      console.error('Error submitting feedback:', err);
+      alert('Failed to send feedback. Please try again.');
+    } finally {
+      setFeedbackSubmitting(false);
+    }
+  };
 
 
   const handleExportWorksheetPDF = async () => {
@@ -564,19 +621,7 @@ export default function App() {
 
   // Page 6 Collapsible History Sidebar State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [recentBoards, setRecentBoards] = useState(() => {
-    const saved = localStorage.getItem('cikgu_ai_recent_boards');
-    return saved
-      ? JSON.parse(saved)
-      : [
-        'Mastering Malay Affixes: Imbuhan',
-        'Kata Ganti Nama Diri & Tunjuk',
-      ];
-  });
-
-  useEffect(() => {
-    localStorage.setItem('cikgu_ai_recent_boards', JSON.stringify(recentBoards));
-  }, [recentBoards]);
+  const [recentBoards, setRecentBoards] = useState([]);
 
   // Page 9 Settings State
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -584,6 +629,7 @@ export default function App() {
 
   const [userData, setUserData] = useState({
     email: '',
+    password: '',
     username: '',
     grade_level: '',
     parent_email: '',
@@ -593,6 +639,48 @@ export default function App() {
     mic_on_default: false,
     preferred_tutor: 'Marcel',
   });
+  const studentAnimal = getStudentAnimalAvatar(userData?.email);
+
+  const statsStorageKey = `cikguai_stats_${(userData?.email || 'guest').toLowerCase().trim()}`;
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(statsStorageKey);
+      setStats(saved ? JSON.parse(saved) : defaultStats);
+    } catch {
+      setStats(defaultStats);
+    }
+  }, [statsStorageKey]);
+
+  const boardsStorageKey = `cikguai_boards_${(userData?.email || 'guest').toLowerCase().trim()}`;
+
+  useEffect(() => {
+    const cleanEmail = (userData?.email || '').toLowerCase().trim();
+    if (!cleanEmail) {
+      setRecentBoards([]);
+      return;
+    }
+
+    try {
+      const local = localStorage.getItem(boardsStorageKey);
+      setRecentBoards(local ? JSON.parse(local) : []);
+    } catch {
+      setRecentBoards([]);
+    }
+
+    supabase
+      .from('lesson_boards')
+      .select('title')
+      .eq('user_email', cleanEmail)
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!error && Array.isArray(data)) {
+          const titles = data.map((row) => row.title);
+          setRecentBoards(titles);
+          localStorage.setItem(boardsStorageKey, JSON.stringify(titles));
+        }
+      });
+  }, [userData?.email, boardsStorageKey]);
   const prevSpeakingRef = useRef(null);
 
   useEffect(() => {
@@ -616,6 +704,7 @@ export default function App() {
 
   const FREE_DAILY_LIMIT_SECONDS = 3600; // 1 jam (60 minit) sehari untuk pelan Free
   const usageStorageKey = `cikguai_daily_usage_${(userData?.email || 'guest').toLowerCase().trim()}`;
+
 
   const [dailyUsageSeconds, setDailyUsageSeconds] = useState(0);
 
@@ -769,26 +858,59 @@ export default function App() {
     setError('');
     if (nextStep) setStep(nextStep);
 
-    // Kemas kini perubahan profil ke Supabase menggunakan e-mel (berfungsi walaupun sesi lama tiada id)
     const cleanEmail = (updated.email || '').trim().toLowerCase();
     if (cleanEmail && cleanEmail.includes('@')) {
       supabase
         .from('profiles')
-        .update({
-          username: updated.username || cleanEmail.split('@')[0],
-          grade_level: updated.grade_level || 'Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)',
-          preferred_language: updated.preferred_language || 'English',
-          tutor_name: updated.preferred_tutor || 'Marcel',
-          plan_tier: (updated.subscription_plan || 'Free').toLowerCase(),
-          parent_email: (updated.parent_email || '').trim().toLowerCase() || null,
-          last_active_at: new Date().toISOString(),
-        })
-        .eq('email', cleanEmail)
-        .then(({ error }) => {
-          if (error) console.error('Error updating profile in Supabase:', error);
+        .upsert(
+          {
+            email: cleanEmail,
+            ...(updated.password ? { password: updated.password } : {}),
+            username: updated.username || cleanEmail.split('@')[0],
+            grade_level:
+              updated.grade_level ||
+              'Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)',
+            preferred_language: updated.preferred_language || 'English',
+            tutor_name: updated.preferred_tutor || 'Marcel',
+            plan_tier: (updated.subscription_plan || 'Free').toLowerCase(),
+            parent_email:
+              (updated.parent_email || '').trim().toLowerCase() || null,
+            last_active_at: new Date().toISOString(),
+            inactivity_notified: false,
+          },
+          { onConflict: 'email' }
+        )
+        .select()
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (error) {
+            console.error('Error syncing profile in Supabase:', error);
+          } else if (data && !updated.id) {
+            // Simpan ID pangkalan data Supabase ke state React
+            const withId = { ...updated, id: data.id };
+            setUserData(withId);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(withId));
+          }
         });
     }
   };
+
+  const touchStudentActivity = (email) => {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) return;
+
+    supabase
+      .from('profiles')
+      .update({
+        last_active_at: new Date().toISOString(),
+        inactivity_notified: false,
+      })
+      .eq('email', cleanEmail)
+      .then(({ error }) => {
+        if (error) console.error('Error syncing student activity:', error);
+      });
+
+  }
 
   // PAGE 1
   const handleEmailLogin = async (e) => {
@@ -994,13 +1116,16 @@ export default function App() {
 
   const handleResetDemo = () => {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('cikguai_stats'); // buang rekod lama global jika masih ada
     setIsSettingsOpen(false);
     setTopicInput('');
     setAttachedFileName('');
     setAttachedUrl('');
     setSelectedTutor('Marcel');
+    setStats(defaultStats);
     setUserData({
       email: '',
+      password: '',
       username: '',
       grade_level: '',
       parent_email: '',
@@ -1223,177 +1348,51 @@ export default function App() {
     );
   };
 
-  // ==================== PAGE 1: LOGIN ====================
+  // ==================== PAGE 1: LOGIN / SIGN UP ====================
   if (step === 1) {
     return (
-      <div className="split-container">
-        {/* Bucu Kiri Atas: Logo CikguAI */}
-        <div
-          className="brand-logo"
-          style={{
-            position: 'fixed',
-            top: '24px',
-            left: '32px',
-            marginBottom: 0,
-            zIndex: 20,
-            fontSize: '1.35rem',
-          }}
-        >
-          CikguAI
-        </div>
+      <AuthScreen
+        onStartOnboarding={({ email, password }) => {
+          // Akaun baharu -> simpan email & password 8-digit, terus ke Step 2 (Onboarding Nama)
+          updateAndSave(
+            {
+              email,
+              password,
+              onboarding_complete: false,
+              subscription_plan: '',
+            },
+            2
+          );
+        }}
+        onAuthSuccess={(profile) => {
+          if (profile.isAdmin) {
+            alert('Log masuk Admin berjaya! Paparan Admin Dashboard akan ditambah pada fasa seterusnya.');
+            return;
+          }
+          // Akaun sedia ada -> muatkan profil Supabase & terus masuk ke Step 6 (Pilih Topik)
+          const formattedPlan = profile.plan_tier
+            ? profile.plan_tier.charAt(0).toUpperCase() + profile.plan_tier.slice(1)
+            : 'Free';
 
-        {/* PANEL KIRI */}
-        <div className="left-panel">
-          <div className="auth-box" style={{ textAlign: 'center', maxWidth: '370px' }}>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.5rem' }}>
-              Be a Top Student, today!
-            </h1>
-            <p className="subtitle" style={{ fontSize: '0.9rem', color: '#64748b', marginBottom: '1.75rem' }}>
-              Join top Malaysian students using CikguAI to stress less and learn faster.
-            </p>
-
-            <button
-              type="button"
-              className="btn-studdy-pill"
-              onClick={() =>
-                alert('Google OAuth will be connected soon! Use Email below for now.')
-              }
-            >
-              <span style={{ fontWeight: 800, color: '#2766e4' }}>G</span> Continue with Google
-            </button>
-
-            <div className="divider" style={{ margin: '1.25rem 0', fontSize: '0.75rem' }}>
-              OR
-            </div>
-
-            <form onSubmit={handleEmailLogin} style={{ textAlign: 'left' }}>
-              <div className="form-group" style={{ marginBottom: '0.75rem' }}>
-                <input
-                  type="email"
-                  className="input-field studdy-input"
-                  placeholder="student@example.com"
-                  value={userData.email}
-                  onChange={(e) => setUserData({ ...userData, email: e.target.value })}
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: '1rem' }}>
-                <input
-                  type="password"
-                  className="input-field studdy-input"
-                  placeholder="Enter password"
-                />
-              </div>
-
-              {error && <p className="error-text" style={{ textAlign: 'center' }}>{error}</p>}
-
-              <button type="submit" className="btn-studdy-pill primary">
-                Continue with Email
-              </button>
-            </form>
-
-            <p style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: '1.25rem', lineHeight: 1.4 }}>
-              By continuing, you agree to our{' '}
-              <span style={{ color: '#7c98f5', cursor: 'pointer', fontWeight: 600 }}>Terms and Privacy Policy</span>
-            </p>
-          </div>
-        </div>
-
-        {/* PANEL KANAN: Gradient Warna Logo CikguAI + Mini Laptop Bergambar + Kad Terapung */}
-        <div className="right-panel cikguai-brand-panel">
-          <div className="showcase-wrapper">
-            {/* Bingkai Laptop Mini Papan Putih CikguAI */}
-            <div className="mini-laptop-frame">
-              <div className="mini-laptop-screen">
-                {/* Bar Atas Papan Putih */}
-                <div className="mini-board-topbar">
-                  <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#7c98f5', fontFamily: 'system-ui' }}>
-                    ← CikguAI
-                  </span>
-                  <span style={{ fontSize: '0.6rem', color: '#94a3b8', fontFamily: 'system-ui' }}>
-                    ↻ BM ⚙️
-                  </span>
-                </div>
-
-                {/* Kandungan Papan Putih 2-Lajur dengan Rajah Visual Macam Studdy */}
-                <div className="mini-board-grid">
-                  {/* Lajur Kiri: Rajah Carta Pai & Peta Minda Lukisan Tangan */}
-                  <div className="mini-board-visual">
-                    <svg viewBox="0 0 110 115" width="95" height="100">
-                      {/* Carta Pai Lukisan Tangan */}
-                      <circle cx="48" cy="40" r="28" fill="#fef08a" stroke="#0f172a" strokeWidth="2" />
-                      <path d="M48 40 L48 12 A28 28 0 0 1 74 50 Z" fill="#bfdbfe" stroke="#0f172a" strokeWidth="2" />
-                      <path d="M48 40 L74 50 A28 28 0 0 1 32 63 Z" fill="#fbcfe8" stroke="#0f172a" strokeWidth="2" />
-                      <text x="53" y="34" fontSize="8" fontWeight="bold" fill="#0f172a">meN-</text>
-                      <text x="52" y="54" fontSize="8" fontWeight="bold" fill="#0f172a">-kan</text>
-                      <text x="27" y="42" fontSize="8" fontWeight="bold" fill="#0f172a">beR-</text>
-
-                      {/* Kotak Nota Mini di Bawah Carta */}
-                      <rect x="12" y="78" width="76" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.5" strokeDasharray="3 2" />
-                      <text x="18" y="90" fontSize="7.5" fill="#334155">1. Awalan (meN-)</text>
-                      <text x="18" y="100" fontSize="7.5" fill="#2563eb">2. Apitan (meN-...-kan)</text>
-                    </svg>
-                  </div>
-
-                  {/* Lajur Kanan: Nota Tulisan Tangan & Bulatan Merah */}
-                  <div className="mini-board-notes">
-                    <div className="mini-board-title">Imbuhan Bahasa</div>
-                    <div className="mini-board-line">
-                      Kata Dasar: <strong>baca</strong>
-                    </div>
-                    <div className="mini-board-formula">
-                      Subjek + <span className="mini-red-circle">membacakan</span> ✏️
-                    </div>
-                    <div className="mini-board-line" style={{ fontSize: '0.82rem', color: '#475569' }}>
-                      "Ali membacakan adiknya buku."
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bar Bawah Papan Putih */}
-                <div className="mini-board-footer">
-                  <span className="mini-avatar-dot">👨🏻‍🏫</span>
-                  <span className="mini-input-bar">Taip jawapan atau soalan...</span>
-                </div>
-              </div>
-              <div className="mini-laptop-base"></div>
-            </div>
-
-            {/* 3 Kad Putih Terapung di Sebelah Kanan */}
-            <div className="floating-feature-stack">
-              <div className="floating-white-card">
-                <div className="floating-card-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
-                  📖
-                </div>
-                <div>
-                  <h4>Learn any topic</h4>
-                  <p>Use your own school notes or just ask</p>
-                </div>
-              </div>
-
-              <div className="floating-white-card">
-                <div className="floating-card-icon" style={{ background: '#f5f3ff', color: '#7c3aed' }}>
-                  ⚡
-                </div>
-                <div>
-                  <h4>Prepare for exam</h4>
-                  <p>Review syllabus and practice with clues</p>
-                </div>
-              </div>
-
-              <div className="floating-white-card">
-                <div className="floating-card-icon" style={{ background: '#fdf2f8', color: '#db2777' }}>
-                  ✏️
-                </div>
-                <div>
-                  <h4>Help with homework</h4>
-                  <p>Learn how to solve it step by step</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+          updateAndSave(
+            {
+              id: profile.id,
+              email: profile.email,
+              password: profile.password || '',
+              username: profile.username || profile.email.split('@')[0],
+              grade_level:
+                profile.grade_level ||
+                'Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)',
+              preferred_language: profile.preferred_language || 'English',
+              preferred_tutor: profile.tutor_name || 'Marcel',
+              subscription_plan: formattedPlan,
+              parent_email: profile.parent_email || '',
+              onboarding_complete: true,
+            },
+            6
+          );
+        }}
+      />
     );
   }
 
@@ -1933,12 +1932,81 @@ export default function App() {
         return;
       }
       const boardTitle = topicInput.trim() || attachedFileName || attachedUrl.trim();
+      const cleanEmail = (userData?.email || '').toLowerCase().trim();
+
       if (boardTitle && !recentBoards.includes(boardTitle)) {
-        setRecentBoards([boardTitle, ...recentBoards]);
+        const updatedBoards = [boardTitle, ...recentBoards];
+        setRecentBoards(updatedBoards);
+        localStorage.setItem(boardsStorageKey, JSON.stringify(updatedBoards));
+
+        if (cleanEmail) {
+          supabase
+            .from('lesson_boards')
+            .insert([
+              {
+                user_email: cleanEmail,
+                title: boardTitle,
+                learning_mode: learningMode,
+              },
+            ])
+            .then(({ error }) => {
+              if (error) console.error('Error saving board to Supabase:', error);
+            });
+        }
       }
       setError('');
       setStep(7);
     };
+
+    const handleRenameBoard = (oldTitle, idx) => {
+      const newTitle = window.prompt(
+        lang === 'Bahasa Melayu' ? 'Tukar nama papan putih:' : 'Rename board:',
+        oldTitle
+      );
+      if (!newTitle || !newTitle.trim() || newTitle.trim() === oldTitle) return;
+
+      const cleanNewTitle = newTitle.trim();
+      const cleanEmail = (userData?.email || '').toLowerCase().trim();
+
+      setRecentBoards((prev) => {
+        const updated = prev.map((item, i) => (i === idx ? cleanNewTitle : item));
+        localStorage.setItem(boardsStorageKey, JSON.stringify(updated));
+        return updated;
+      });
+
+      if (cleanEmail) {
+        supabase
+          .from('lesson_boards')
+          .update({ title: cleanNewTitle })
+          .eq('user_email', cleanEmail)
+          .eq('title', oldTitle)
+          .then(({ error }) => {
+            if (error) console.error('Error renaming board in Supabase:', error);
+          });
+      }
+    };
+    const handleDeleteBoard = async (boardTitle, idx) => {
+      const cleanEmail = (userData?.email || '').toLowerCase().trim();
+
+      setRecentBoards((prev) => {
+        const updated = prev.filter((_, i) => i !== idx);
+        localStorage.setItem(boardsStorageKey, JSON.stringify(updated));
+        return updated;
+      });
+
+      if (cleanEmail) {
+        const { error } = await supabase
+          .from('lesson_boards')
+          .delete()
+          .eq('user_email', cleanEmail)
+          .eq('title', boardTitle);
+
+        if (error) {
+          console.error('Error deleting board from Supabase:', error);
+        }
+      }
+    };
+
     const modeIcons = {
       Topic: '📖',
       'Exam Prep': '⚡',
@@ -2015,10 +2083,47 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    title="Delete board"
+                    title="Rename board"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setRecentBoards((prev) => prev.filter((_, i) => i !== idx));
+                      handleRenameBoard(board, idx);
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#64748b',
+                      cursor: 'pointer',
+                      padding: '0.35rem 0.35rem',
+                      fontSize: '0.8rem',
+                      borderRadius: '6px',
+                    }}
+                  >
+                    ✏️
+                  </button>
+                  <button
+                    type="button"
+                    title="Delete board"
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      const cleanEmail = (userData?.email || '').toLowerCase().trim();
+
+                      setRecentBoards((prev) => {
+                        const updated = prev.filter((_, i) => i !== idx);
+                        localStorage.setItem(boardsStorageKey, JSON.stringify(updated));
+                        return updated;
+                      });
+
+                      if (cleanEmail) {
+                        const { error } = await supabase
+                          .from('lesson_boards')
+                          .delete()
+                          .eq('user_email', cleanEmail)
+                          .eq('title', board);
+
+                        if (error) {
+                          console.error('Error deleting board from Supabase:', error);
+                        }
+                      }
                     }}
                     style={{
                       background: 'none',
@@ -2098,9 +2203,179 @@ export default function App() {
             >
               🌐 {lang === 'Bahasa Melayu' ? 'BM' : 'EN'}
             </button>
-            <button type="button" className="icon-btn" onClick={openSettings}>
-              {t.settings}
-            </button>
+            {/* Cute Pastel Animal Profile Avatar + Dropdown Menu */}
+            <div style={{ position: 'relative', display: 'inline-block' }}>
+              <button
+                type="button"
+                title={userData?.username || 'Profile'}
+                onClick={() => setShowProfileMenu((prev) => !prev)}
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '50%',
+                  border: `2px solid ${studentAnimal.border}`,
+                  background: studentAnimal.bg,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.2rem',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08)',
+                  padding: 0,
+                }}
+              >
+                {studentAnimal.emoji}
+              </button>
+
+              {showProfileMenu && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '120%',
+                    right: 0,
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '18px',
+                    boxShadow: '0 12px 28px rgba(15, 23, 42, 0.14)',
+                    padding: '8px',
+                    minWidth: '205px',
+                    zIndex: 999,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
+                  {/* Student Profile Header */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderBottom: '1px solid #f1f5f9', marginBottom: '2px' }}>
+                    <div
+                      style={{
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '50%',
+                        background: studentAnimal.bg,
+                        border: `1.5px solid ${studentAnimal.border}`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '1.1rem',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {studentAnimal.emoji}
+                    </div>
+                    <div style={{ overflow: 'hidden' }}>
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {userData?.username || 'Student'}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {userData?.email || ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Settings */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      openSettings();
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      width: '100%',
+                      textAlign: 'left',
+                      background: 'transparent',
+                      border: 'none',
+                      borderRadius: '10px',
+                      padding: '9px 12px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: '#1e293b',
+                      cursor: 'pointer',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = '#f8fafc')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="3" />
+                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                    </svg>
+                    <span>{lang === 'Bahasa Melayu' ? 'Tetapan' : 'Settings'}</span>
+                  </button>
+
+                  {/* Send Feedback */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      setShowFeedbackModal(true);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      width: '100%',
+                      textAlign: 'left',
+                      background: 'transparent',
+                      border: 'none',
+                      borderRadius: '10px',
+                      padding: '9px 12px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: '#1e293b',
+                      cursor: 'pointer',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = '#f8fafc')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                      <line x1="9" y1="9" x2="15" y2="9" />
+                      <line x1="9" y1="13" x2="13" y2="13" />
+                    </svg>
+                    <span>{lang === 'Bahasa Melayu' ? 'Hantar Maklum Balas' : 'Send Feedback'}</span>
+                  </button>
+
+                  <div style={{ height: '1px', background: '#f1f5f9', margin: '2px 0' }} />
+
+                  {/* Log Out */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      handleResetDemo();
+                      setStep(1);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      width: '100%',
+                      textAlign: 'left',
+                      background: 'transparent',
+                      border: 'none',
+                      borderRadius: '10px',
+                      padding: '9px 12px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: '#ef4444',
+                      cursor: 'pointer',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = '#fef2f2')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                    <span>{lang === 'Bahasa Melayu' ? 'Log Keluar' : 'Log out'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -2295,6 +2570,163 @@ export default function App() {
         </div>
 
         {renderSettingsModal()}
+        {/* Star Rating & Feedback Modal (Page 6) */}
+        {showFeedbackModal && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(15, 23, 42, 0.45)',
+              zIndex: 1200,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+            }}
+            onClick={() => setShowFeedbackModal(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: '#ffffff',
+                borderRadius: '24px',
+                padding: '1.75rem',
+                width: '100%',
+                maxWidth: '400px',
+                boxShadow: '0 20px 45px rgba(15, 23, 42, 0.18)',
+                position: 'relative',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setShowFeedbackModal(false)}
+                style={{
+                  position: 'absolute',
+                  top: '18px',
+                  right: '18px',
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '1.1rem',
+                  color: '#94a3b8',
+                  cursor: 'pointer',
+                }}
+              >
+                ✕
+              </button>
+
+              <h2 style={{ margin: '0 0 0.35rem 0', fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
+                {lang === 'Bahasa Melayu' ? 'Bagaimana pengalaman anda?' : 'How can we help?'}
+              </h2>
+              <p style={{ margin: '0 0 1.1rem 0', fontSize: '0.86rem', color: '#64748b' }}>
+                {lang === 'Bahasa Melayu'
+                  ? 'Nilaikan sesi CikguAI anda dan kongsi cadangan anda.'
+                  : 'Rate your CikguAI experience and let us know what is on your mind.'}
+              </p>
+
+              {feedbackSentSuccess ? (
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: '1.5rem 1rem',
+                    background: '#f0fdf4',
+                    borderRadius: '16px',
+                    color: '#15803d',
+                    fontWeight: 700,
+                    fontSize: '0.92rem',
+                  }}
+                >
+                  🎉 {lang === 'Bahasa Melayu' ? 'Terima kasih atas maklum balas anda!' : 'Thank you for your feedback!'}
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitFeedback}>
+                  {/* 5 Clickable SVG Stars */}
+                  <div style={{ display: 'flex', gap: '8px', marginBottom: '1rem', justifyContent: 'center' }}>
+                    {[1, 2, 3, 4, 5].map((star) => {
+                      const isSelected = feedbackRating >= star;
+                      return (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setFeedbackRating(star)}
+                          aria-label={`Rate ${star} stars`}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: '4px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            transform: isSelected ? 'scale(1.12)' : 'scale(1)',
+                            transition: 'transform 0.15s ease',
+                          }}
+                        >
+                          <svg
+                            width="32"
+                            height="32"
+                            viewBox="0 0 24 24"
+                            fill={isSelected ? '#facc15' : '#e2e8f0'}
+                            stroke={isSelected ? '#eab308' : '#cbd5e1'}
+                            strokeWidth="1.6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                          </svg>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <textarea
+                    rows={4}
+                    value={feedbackComment}
+                    onChange={(e) => setFeedbackComment(e.target.value)}
+                    placeholder={
+                      lang === 'Bahasa Melayu'
+                        ? 'Terangkan cadangan, isu, atau maklum balas anda...'
+                        : 'Describe your issue, question, or feedback...'
+                    }
+                    style={{
+                      width: '100%',
+                      borderRadius: '14px',
+                      border: '1.5px solid #e2e8f0',
+                      padding: '0.85rem',
+                      fontSize: '0.86rem',
+                      color: '#0f172a',
+                      outline: 'none',
+                      resize: 'none',
+                      boxSizing: 'border-box',
+                      marginBottom: '1rem',
+                    }}
+                  />
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="submit"
+                      disabled={feedbackSubmitting}
+                      style={{
+                        background: '#2563eb',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '999px',
+                        padding: '0.6rem 1.4rem',
+                        fontSize: '0.86rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
+                      }}
+                    >
+                      {feedbackSubmitting
+                        ? lang === 'Bahasa Melayu' ? 'Menghantar...' : 'Submitting...'
+                        : lang === 'Bahasa Melayu' ? 'Hantar' : 'Submit'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
 
         {subscribedSuccessPlan && (
           <div className="modal-backdrop" style={{ zIndex: 950 }}>
@@ -2376,9 +2808,168 @@ export default function App() {
             >
               🌐 {lang === 'Bahasa Melayu' ? 'BM' : 'EN'}
             </button>
-            <button type="button" className="icon-btn" onClick={openSettings}>
-              {t.settings}
-            </button>
+            {/* Cute Pastel Animal Profile Avatar + Dropdown Menu */}
+            <div style={{ position: 'relative', display: 'inline-block' }}>
+              <button
+                type="button"
+                title={userData?.username || 'Profile'}
+                onClick={() => setShowProfileMenu((prev) => !prev)}
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '50%',
+                  border: `2px solid ${studentAnimal.border}`,
+                  background: studentAnimal.bg,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.2rem',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08)',
+                  padding: 0,
+                }}
+              >
+                {studentAnimal.emoji}
+              </button>
+
+              {showProfileMenu && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '120%',
+                    right: 0,
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '18px',
+                    boxShadow: '0 12px 28px rgba(15, 23, 42, 0.14)',
+                    padding: '8px',
+                    minWidth: '205px',
+                    zIndex: 999,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
+                  {/* Student Profile Header */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderBottom: '1px solid #f1f5f9', marginBottom: '2px' }}>
+                    <div
+                      style={{
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '50%',
+                        background: studentAnimal.bg,
+                        border: `1.5px solid ${studentAnimal.border}`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '1.1rem',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {studentAnimal.emoji}
+                    </div>
+                    <div style={{ overflow: 'hidden' }}>
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {userData?.username || 'Student'}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {userData?.email || ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Settings */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      openSettings();
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      width: '100%',
+                      textAlign: 'left',
+                      background: 'transparent',
+                      border: 'none',
+                      borderRadius: '10px',
+                      padding: '9px 12px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: '#1e293b',
+                      cursor: 'pointer',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = '#f8fafc')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <span>⚙️</span>
+                    <span>{lang === 'Bahasa Melayu' ? 'Tetapan' : 'Settings'}</span>
+                  </button>
+
+                  {/* Send Feedback */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      setShowFeedbackModal(true);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      width: '100%',
+                      textAlign: 'left',
+                      background: 'transparent',
+                      border: 'none',
+                      borderRadius: '10px',
+                      padding: '9px 12px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: '#1e293b',
+                      cursor: 'pointer',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = '#f8fafc')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <span>⭐</span>
+                    <span>{lang === 'Bahasa Melayu' ? 'Hantar Maklum Balas' : 'Send Feedback'}</span>
+                  </button>
+
+                  <div style={{ height: '1px', background: '#f1f5f9', margin: '2px 0' }} />
+
+                  {/* Log Out */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      handleResetDemo();
+                      setStep(1);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      width: '100%',
+                      textAlign: 'left',
+                      background: 'transparent',
+                      border: 'none',
+                      borderRadius: '10px',
+                      padding: '9px 12px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: '#ef4444',
+                      cursor: 'pointer',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = '#fef2f2')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <span>🚪</span>
+                    <span>{lang === 'Bahasa Melayu' ? 'Log Keluar' : 'Log out'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -3881,6 +4472,9 @@ export default function App() {
     activeColPosRef.current = { x: startX, bottomY: currentY + 24 };
     setPenPos(null);
   };
+  const studentCallName =
+    (userData.username || '').trim() ||
+    (userData.email ? userData.email.split('@')[0] : isBM ? 'Pelajar' : 'Student');
   const runWhiteboardSequence = async (editorInstance) => {
     const ed = editorInstance || boardEditor;
     if (!ed || isWritingRef.current) return;
@@ -3913,11 +4507,15 @@ export default function App() {
         const activeFile = attachedFileRef.current;
         const activeUrl = attachedUrlRef.current?.trim() || attachedUrl.trim();
 
+        const studentCallName =
+          (userData.username || '').trim() ||
+          (userData.email ? userData.email.split('@')[0] : isBM ? 'Pelajar' : 'Student');
+
         const promptMsg = activeFile
-          ? `Sila baca soalan-soalan dalam gambar kerja rumah "${activeFile.name}"${lessonTopic ? ` (arahan pelajar: "${lessonTopic}")` : ''}. Mulakan dengan Soalan 1 dalam gambar ini, tulis ayat soalan tersebut di papan putih, dan bimbing pelajar mencari jawapan langkah demi langkah tanpa terus memberi jawapan akhir.`
+          ? `Sapa dan panggil nama pelajar "${studentCallName}" dalam tutor_speech (jangan guna panggilan generik "pelajar"). Sila baca soalan-soalan dalam gambar kerja rumah "${activeFile.name}"${lessonTopic ? ` (arahan pelajar: "${lessonTopic}")` : ''}. Mulakan dengan Soalan 1 dalam gambar ini, tulis ayat soalan tersebut di papan putih, dan bimbing ${studentCallName} mencari jawapan langkah demi langkah tanpa terus memberi jawapan akhir.`
           : activeUrl
-            ? `Sila rujuk pautan pembelajaran ini: ${activeUrl}${lessonTopic ? ` (fokus pelajar: "${lessonTopic}")` : ''}. Terangkan konsep utama daripada sumber tersebut di papan putih berserta satu contoh jelas.`
-            : `Mulakan pengajaran topik "${lessonTopic}" dengan satu konsep asas dan satu contoh jelas.`;
+            ? `Sapa dan panggil nama pelajar "${studentCallName}" dalam tutor_speech (jangan guna panggilan generik "pelajar"). Sila rujuk pautan pembelajaran ini: ${activeUrl}${lessonTopic ? ` (fokus pelajar: "${lessonTopic}")` : ''}. Terangkan konsep utama daripada sumber tersebut di papan putih berserta satu contoh jelas.`
+            : `Sapa dan panggil nama pelajar "${studentCallName}" dengan mesra dalam tutor_speech (jangan guna panggilan generik "pelajar"), kemudian mulakan pengajaran topik "${lessonTopic}" dengan satu konsep asas dan satu contoh jelas.`;
 
         const cleanTopicFromUrl = activeUrl
           ? decodeURIComponent(activeUrl.split('/').filter(Boolean).pop() || '')
@@ -3934,7 +4532,7 @@ export default function App() {
         const result = await generateWhiteboardLesson({
           userMessage: promptMsg,
           chatHistory: [],
-          username: userData.username,
+          username: studentCallName,
           gradeLevel: userData.grade_level,
           preferredLanguage: userData.preferred_language,
           learningMode,
@@ -4002,6 +4600,8 @@ export default function App() {
       setStep(5);
       return;
     }
+    // Check every valid message updates last_active_at & resets inactivity_notified to false
+    touchStudentActivity(userData?.email);
 
     isWritingRef.current = true;
     if (overrideText === null) setStudentReply('');
@@ -4041,11 +4641,15 @@ export default function App() {
           : `Tutor ${selectedTutor} is checking your reply...`
       );
 
+      const studentCallName =
+        (userData.username || '').trim() ||
+        (userData.email ? userData.email.split('@')[0] : isBM ? 'Pelajar' : 'Student');
+
       const updatedHistory = [...chatHistory, { sender: 'student', text: reply }];
       const result = await generateWhiteboardLesson({
-        userMessage: reply,
+        userMessage: `${reply}\n[Arahan wajib: Panggil nama "${studentCallName}" dalam tutor_speech dan follow_up_question—jangan guna perkataan generik "pelajar".]`,
         chatHistory: updatedHistory,
-        username: userData.username,
+        username: studentCallName,
         gradeLevel: userData.grade_level,
         preferredLanguage: userData.preferred_language,
         learningMode,
@@ -4234,16 +4838,21 @@ export default function App() {
         ? `Teruskan pengajaran ke subtopik atau tahap seterusnya bagi "${lessonTopic}" dengan satu konsep baharu, satu contoh ayat, dan satu soalan latihan.`
         : `Continue teaching the next sub-topic or level for "${lessonTopic}" with a new concept, an example, and a practice question.`;
 
+      const studentCallName =
+        (userData.username || '').trim() ||
+        (userData.email ? userData.email.split('@')[0] : isBM ? 'Pelajar' : 'Student');
+
       const updatedHistory = [...chatHistory, { sender: 'student', text: `[Continue lesson]` }];
       const result = await generateWhiteboardLesson({
-        userMessage: continuePrompt,
+        userMessage: `${continuePrompt}\n[Arahan wajib: Panggil nama "${studentCallName}" dalam tutor_speech dan follow_up_question—jangan guna perkataan generik "pelajar".]`,
         chatHistory: updatedHistory,
-        username: userData.username,
+        username: studentCallName,
         gradeLevel: userData.grade_level,
-        preferredLanguage: userData.preferred_language, learningMode,
-        tutorName: selectedTutor, lessonTopic,
+        preferredLanguage: userData.preferred_language,
+        learningMode,
+        tutorName: selectedTutor,
+        lessonTopic,
       });
-
       const aiData = result.data;
       const mcqSummary =
         Array.isArray(aiData.mcq_options) && aiData.mcq_options.length > 0
@@ -4318,7 +4927,163 @@ export default function App() {
           ←
         </button>
       </div>
+      {/* Star Rating & Feedback Modal */}
+      {showFeedbackModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.45)',
+            zIndex: 1200,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => setShowFeedbackModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#ffffff',
+              borderRadius: '24px',
+              padding: '1.75rem',
+              width: '100%',
+              maxWidth: '400px',
+              boxShadow: '0 20px 45px rgba(15, 23, 42, 0.18)',
+              position: 'relative',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setShowFeedbackModal(false)}
+              style={{
+                position: 'absolute',
+                top: '18px',
+                right: '18px',
+                background: 'none',
+                border: 'none',
+                fontSize: '1.1rem',
+                color: '#94a3b8',
+                cursor: 'pointer',
+              }}
+            >
+              ✕
+            </button>
 
+            <h2 style={{ margin: '0 0 0.35rem 0', fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
+              {isBM ? 'Bagaimana pengalaman anda?' : 'How can we help?'}
+            </h2>
+            <p style={{ margin: '0 0 1.1rem 0', fontSize: '0.86rem', color: '#64748b' }}>
+              {isBM
+                ? 'Nilaikan sesi CikguAI anda dan kongsi cadangan anda.'
+                : 'Rate your CikguAI experience and let us know what is on your mind.'}
+            </p>
+
+            {feedbackSentSuccess ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '1.5rem 1rem',
+                  background: '#f0fdf4',
+                  borderRadius: '16px',
+                  color: '#15803d',
+                  fontWeight: 700,
+                  fontSize: '0.92rem',
+                }}
+              >
+                🎉 {isBM ? 'Terima kasih atas maklum balas anda!' : 'Thank you for your feedback!'}
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitFeedback}>
+                {/* 5 Clickable Stars */}
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '1rem', justifyContent: 'center' }}>
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const isSelected = feedbackRating >= star;
+                    return (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setFeedbackRating(star)}
+                        aria-label={`Rate ${star} stars`}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: '4px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          transform: isSelected ? 'scale(1.12)' : 'scale(1)',
+                          transition: 'transform 0.15s ease',
+                        }}
+                      >
+                        <svg
+                          width="32"
+                          height="32"
+                          viewBox="0 0 24 24"
+                          fill={isSelected ? '#facc15' : '#e2e8f0'}
+                          stroke={isSelected ? '#eab308' : '#cbd5e1'}
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                        </svg>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <textarea
+                  rows={4}
+                  value={feedbackComment}
+                  onChange={(e) => setFeedbackComment(e.target.value)}
+                  placeholder={
+                    isBM
+                      ? 'Terangkan cadangan, isu, atau maklum balas anda...'
+                      : 'Describe your issue, question, or feedback...'
+                  }
+                  style={{
+                    width: '100%',
+                    borderRadius: '14px',
+                    border: '1.5px solid #e2e8f0',
+                    padding: '0.85rem',
+                    fontSize: '0.86rem',
+                    color: '#0f172a',
+                    outline: 'none',
+                    resize: 'none',
+                    boxSizing: 'border-box',
+                    marginBottom: '1rem',
+                  }}
+                />
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="submit"
+                    disabled={feedbackSubmitting}
+                    style={{
+                      background: '#2563eb',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '999px',
+                      padding: '0.6rem 1.4rem',
+                      fontSize: '0.86rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
+                    }}
+                  >
+                    {feedbackSubmitting
+                      ? isBM ? 'Menghantar...' : 'Submitting...'
+                      : isBM ? 'Hantar' : 'Submit'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
       {/* Bucu Kanan Atas: Simpan Nota, Ulang Kuliah, Bahasa, Tetapan */}
       <div
         className="cikguai-icon-pill"
@@ -4480,14 +5245,168 @@ export default function App() {
         >
           {isBM ? 'BM' : 'EN'}
         </button>
-        <button
-          type="button"
-          className="cikguai-circle-btn"
-          title={t.settings}
-          onClick={openSettings}
-        >
-          ⚙️
-        </button>
+        {/* Cute Pastel Animal Profile Avatar + Dropdown Menu */}
+        <div style={{ position: 'relative', display: 'inline-block', marginLeft: '4px' }}>
+          <button
+            type="button"
+            title={userData?.username || 'Profile'}
+            onClick={() => setShowProfileMenu((prev) => !prev)}
+            style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: '50%',
+              border: `2px solid ${studentAnimal.border}`,
+              background: studentAnimal.bg,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.15rem',
+              cursor: 'pointer',
+              boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08)',
+              padding: 0,
+            }}
+          >
+            {studentAnimal.emoji}
+          </button>
+
+          {showProfileMenu && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '120%',
+                right: 0,
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '18px',
+                boxShadow: '0 12px 28px rgba(15, 23, 42, 0.14)',
+                padding: '8px',
+                minWidth: '205px',
+                zIndex: 999,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+              }}
+            >
+              {/* Student Profile Header */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderBottom: '1px solid #f1f5f9', marginBottom: '2px' }}>
+                <div
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '50%',
+                    background: studentAnimal.bg,
+                    border: `1.5px solid ${studentAnimal.border}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '1.1rem',
+                    flexShrink: 0,
+                  }}
+                >
+                  {studentAnimal.emoji}
+                </div>
+                <div style={{ overflow: 'hidden' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {userData?.username || 'Student'}
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {userData?.email || ''}
+                  </div>
+                </div>
+              </div>
+
+              {/* Settings */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileMenu(false);
+                  openSettings();
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  width: '100%',
+                  textAlign: 'left',
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: '10px',
+                  padding: '9px 12px',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  color: '#1e293b',
+                  cursor: 'pointer',
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = '#f8fafc')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+              >
+                <span>⚙️</span>
+                <span>{isBM ? 'Tetapan' : 'Settings'}</span>
+              </button>
+
+              {/* Send Feedback */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileMenu(false);
+                  setShowFeedbackModal(true);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  width: '100%',
+                  textAlign: 'left',
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: '10px',
+                  padding: '9px 12px',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  color: '#1e293b',
+                  cursor: 'pointer',
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = '#f8fafc')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+              >
+                <span>⭐</span>
+                <span>{isBM ? 'Hantar Maklum Balas' : 'Send Feedback'}</span>
+              </button>
+
+              <div style={{ height: '1px', background: '#f1f5f9', margin: '2px 0' }} />
+
+              {/* Log Out */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileMenu(false);
+                  handleResetDemo();
+                  setStep(1);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  width: '100%',
+                  textAlign: 'left',
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: '10px',
+                  padding: '9px 12px',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  color: '#ef4444',
+                  cursor: 'pointer',
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = '#fef2f2')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+              >
+                <span>🚪</span>
+                <span>{isBM ? 'Log Keluar' : 'Log out'}</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Panel Transkrip Kuliah */}
@@ -4523,11 +5442,24 @@ export default function App() {
               ✕
             </button>
           </div>
-          {lectureSteps.map((s) => (
-            <p key={s.id} style={{ margin: 0, fontSize: '0.8rem', color: '#334155', lineHeight: 1.45 }}>
-              {s.speech}
+          {chatHistory.filter((msg) => msg.sender === 'tutor').length > 0 ? (
+            chatHistory
+              .filter((msg) => msg.sender === 'tutor')
+              .map((msg, idx) => {
+                const cleanText = (msg.text || '')
+                  .replace(/^\[.*?\]\s*/g, '')
+                  .trim();
+                return (
+                  <p key={idx} style={{ margin: 0, fontSize: '0.8rem', color: '#334155', lineHeight: 1.5, whiteSpace: 'pre-line' }}>
+                    {cleanText}
+                  </p>
+                );
+              })
+          ) : (
+            <p style={{ margin: 0, fontSize: '0.8rem', color: '#334155', lineHeight: 1.45 }}>
+              {subtitleText || (isBM ? 'Menunggu penerangan Cikgu..' : 'Waiting for tutor explanation...')}
             </p>
-          ))}
+          )}
         </div>
       )}
 
@@ -4700,80 +5632,81 @@ export default function App() {
           </div>
         </div>
 
-        {/* Kanan Bawah: Mikrofon + Kotak Mesej */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-          <button
-            type="button"
-            onClick={toggleMicrophone}
-            className="cikguai-icon-pill"
-            style={{
-              width: '44px',
-              height: '44px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              fontSize: '1.05rem',
-              background: isListening ? '#fee2e2' : '#ffffff',
-              border: isListening ? '2px solid #ef4444' : undefined,
-              boxShadow: isListening ? '0 0 0 4px rgba(239, 68, 68, 0.2)' : undefined,
-              transition: 'all 0.2s ease',
-            }}
-            title={
-              isListening
-                ? isBM ? 'Berhenti mendengar' : 'Stop listening'
-                : isBM ? 'Tekan untuk bercakap' : 'Click to speak'
-            }
-          >
-            {isListening ? '🔴' : '🎙️'}
-          </button>
+        {/* Kanan Bawah: Cip + (Mikrofon + Kotak Mesej) */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', flexShrink: 0 }}>
+          {/* Quick-Reply Suggestion Chips */}
+          {lessonIntroPhase === 'board' && !speakingTutor && (
+            <div
+              style={{
+                display: 'flex',
+                gap: '8px',
+                justifyContent: 'flex-end',
+                flexWrap: 'wrap',
+              }}
+            >
+              {(isBM
+                ? ['Faham, teruskan', 'Beri contoh lain', 'Ulang semula']
+                : ['Understood, continue', 'Give another example', 'Repeat that']
+              ).map((chipText) => (
+                <button
+                  key={chipText}
+                  type="button"
+                  onClick={() => handleStudentSubmit(null, chipText)}
+                  style={{
+                    background: '#ffffff',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '999px',
+                    padding: '6px 14px',
+                    fontSize: '0.82rem',
+                    fontWeight: 500,
+                    color: '#334155',
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.06)',
+                    transition: 'all 0.15s ease',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = '#f1f5f9';
+                    e.currentTarget.style.borderColor = '#94a3b8';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = '#ffffff';
+                    e.currentTarget.style.borderColor = '#cbd5e1';
+                  }}
+                >
+                  {chipText}
+                </button>
+              ))}
+            </div>
+          )}
 
-          {/* Pembungkus menegak supaya cip duduk di atas kotak input */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
-            {/* Quick-Reply Suggestion Chips */}
-            {lessonIntroPhase === 'board' && !speakingTutor && (
-              <div
-                style={{
-                  display: 'flex',
-                  gap: '8px',
-                  justifyContent: 'flex-end',
-                  flexWrap: 'wrap',
-                }}
-              >
-                {(isBM
-                  ? ['Faham, teruskan', 'Beri contoh lain', 'Ulang semula']
-                  : ['Understood, continue', 'Give another example', 'Repeat that']
-                ).map((chipText) => (
-                  <button
-                    key={chipText}
-                    type="button"
-                    onClick={() => handleStudentSubmit(null, chipText)}
-                    style={{
-                      background: '#ffffff',
-                      border: '1px solid #cbd5e1',
-                      borderRadius: '999px',
-                      padding: '6px 14px',
-                      fontSize: '0.82rem',
-                      fontWeight: 500,
-                      color: '#334155',
-                      cursor: 'pointer',
-                      boxShadow: '0 2px 6px rgba(15, 23, 42, 0.06)',
-                      transition: 'all 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = '#f1f5f9';
-                      e.currentTarget.style.borderColor = '#94a3b8';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = '#ffffff';
-                      e.currentTarget.style.borderColor = '#cbd5e1';
-                    }}
-                  >
-                    {chipText}
-                  </button>
-                ))}
-              </div>
-            )}
+          {/* Baris Bawah: Mikrofon di sebelah kiri kotak input */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <button
+              type="button"
+              onClick={toggleMicrophone}
+              className="cikguai-icon-pill"
+              style={{
+                width: '44px',
+                height: '44px',
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                fontSize: '1.05rem',
+                background: isListening ? '#fee2e2' : '#ffffff',
+                border: isListening ? '2px solid #ef4444' : undefined,
+                boxShadow: isListening ? '0 0 0 4px rgba(239, 68, 68, 0.2)' : undefined,
+                transition: 'all 0.2s ease',
+              }}
+              title={
+                isListening
+                  ? isBM ? 'Berhenti mendengar' : 'Stop listening'
+                  : isBM ? 'Tekan untuk bercakap' : 'Click to speak'
+              }
+            >
+              {isListening ? '🔴' : '🎙️'}
+            </button>
 
             <form
               onSubmit={handleStudentSubmit}
