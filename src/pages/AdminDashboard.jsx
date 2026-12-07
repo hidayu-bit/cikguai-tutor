@@ -57,37 +57,48 @@ export default function AdminDashboard({ onLogout }) {
         <div
             style={{
                 minHeight: '100vh',
-                background: '#F8F7F4',
-                color: '#1E2433',
-                padding: '2.25rem 1.5rem',
+                // Latar belakang lembut menggunakan warna gradient logo CikguAI (Periwinkle -> Lavender -> Soft Pink)
+                background: 'linear-gradient(135deg, #E8EEFC 0%, #F1EBFA 52%, #FCEBF3 100%)',
+                color: '#1E293B',
                 fontFamily: 'inherit',
             }}
         >
-            <div style={{ maxWidth: '880px', margin: '0 auto' }}>
-                {/* Clean Top Bar */}
+            {/* Crisp White Top Navigation Bar */}
+            <div
+                style={{
+                    background: 'rgba(255, 255, 255, 0.92)',
+                    backdropFilter: 'blur(8px)',
+                    borderBottom: '1px solid #E2E6F3',
+                    padding: '1.25rem 1.5rem',
+                }}
+            >
                 <div
                     style={{
+                        maxWidth: '1360px',
+                        width: '100%',
+                        margin: '0 auto',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         flexWrap: 'wrap',
                         gap: '1rem',
-                        paddingBottom: '1.25rem',
-                        borderBottom: '1px solid #E2E0D8',
-                        marginBottom: '1.5rem',
                     }}
                 >
                     <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            {/* Logo CikguAI menggunakan gradient asal */}
                             <span
                                 style={{
-                                    fontSize: '1.5rem',
+                                    fontSize: '1.6rem',
                                     fontWeight: 900,
                                     letterSpacing: '-0.02em',
-                                    color: '#5A7CE2',
+                                    background: 'linear-gradient(90deg, #7B93F0 0%, #B485D6 55%, #E682B4 100%)',
+                                    WebkitBackgroundClip: 'text',
+                                    WebkitTextFillColor: 'transparent',
+                                    display: 'inline-block',
                                 }}
                             >
-                                Cikgu<span style={{ color: '#D96B98' }}>AI</span>
+                                CikguAI
                             </span>
                             <span
                                 style={{
@@ -96,31 +107,31 @@ export default function AdminDashboard({ onLogout }) {
                                     border: '1px solid #D5E0FA',
                                     fontSize: '0.72rem',
                                     fontWeight: 700,
-                                    letterSpacing: '0.03em',
-                                    padding: '3px 8px',
+                                    letterSpacing: '0.02em',
+                                    padding: '3px 9px',
                                     borderRadius: '6px',
                                 }}
                             >
                                 Admin Portal
                             </span>
                         </div>
-                        <p style={{ margin: '0.35rem 0 0 0', color: '#64748B', fontSize: '0.88rem' }}>
+                        <p style={{ margin: '0.3rem 0 0 0', color: '#475569', fontSize: '0.88rem' }}>
                             Student Star Ratings & Feedback Log
                         </p>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', gap: '0.55rem' }}>
                         <button
                             type="button"
                             onClick={fetchAdminFeedback}
                             style={{
                                 background: '#FFFFFF',
-                                border: '1px solid #D8D5CC',
+                                border: '1px solid #CBD5E1',
                                 borderRadius: '8px',
                                 padding: '0.45rem 0.95rem',
                                 fontSize: '0.83rem',
                                 fontWeight: 600,
-                                color: '#1E2433',
+                                color: '#1E293B',
                                 cursor: 'pointer',
                             }}
                         >
@@ -144,54 +155,57 @@ export default function AdminDashboard({ onLogout }) {
                         </button>
                     </div>
                 </div>
+            </div>
 
-                {/* Unified Metrics Panel */}
+            {/* Main Content */}
+            <div style={{ maxWidth: '1360px', width: '100%', boxSizing: 'border-box', margin: '0 auto', padding: '1.75rem 2.5rem 2.5rem' }}>
+                {/* Cobalt Hero Metric Strip */}
                 <div
                     style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                        background: '#FFFFFF',
-                        borderRadius: '12px',
-                        border: '1px solid #E2E0D8',
-                        marginBottom: '1.5rem',
+                        background: '#3158bb',
+                        borderRadius: '14px',
+                        marginBottom: '1.35rem',
                         overflow: 'hidden',
+                        boxShadow: '0 4px 14px rgba(36, 84, 184, 0.14)',
                     }}
                 >
                     <div
                         style={{
-                            padding: '1.25rem 1.5rem',
-                            borderRight: '1px solid #E2E0D8',
+                            padding: '1.4rem 1.65rem',
+                            borderRight: '1px solid rgba(255, 255, 255, 0.18)',
                         }}
                     >
-                        <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748B' }}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#DBEAFE' }}>
                             Average Rating
                         </div>
                         <div
                             style={{
                                 display: 'flex',
                                 alignItems: 'baseline',
-                                gap: '6px',
+                                gap: '7px',
                                 marginTop: '0.35rem',
                                 fontVariantNumeric: 'tabular-nums',
                             }}
                         >
-                            <span style={{ fontSize: '2rem', fontWeight: 800, color: '#1E2433' }}>
+                            <span style={{ fontSize: '2.15rem', fontWeight: 800, color: '#FFFFFF' }}>
                                 {avgRating}
                             </span>
-                            <span style={{ fontSize: '1.2rem', color: '#F4B41A' }}>★</span>
-                            <span style={{ fontSize: '0.82rem', color: '#94A3B8' }}>/ 5.0</span>
+                            <span style={{ fontSize: '1.25rem', color: '#FACC15' }}>★</span>
+                            <span style={{ fontSize: '0.84rem', color: '#BFDBFE' }}>/ 5.0</span>
                         </div>
                     </div>
 
-                    <div style={{ padding: '1.25rem 1.5rem' }}>
-                        <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748B' }}>
+                    <div style={{ padding: '1.4rem 1.65rem' }}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#DBEAFE' }}>
                             Total Student Reviews
                         </div>
                         <div
                             style={{
-                                fontSize: '2rem',
+                                fontSize: '2.15rem',
                                 fontWeight: 800,
-                                color: '#1E2433',
+                                color: '#FFFFFF',
                                 marginTop: '0.35rem',
                                 fontVariantNumeric: 'tabular-nums',
                             }}
@@ -201,8 +215,8 @@ export default function AdminDashboard({ onLogout }) {
                     </div>
                 </div>
 
-                {/* Segmented Filter Tabs */}
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                {/* Filter Pills */}
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '1.1rem' }}>
                     {['all', 5, 4, 3, 2, 1].map((filterVal) => {
                         const active = adminStarFilter === filterVal;
                         return (
@@ -211,13 +225,13 @@ export default function AdminDashboard({ onLogout }) {
                                 type="button"
                                 onClick={() => setAdminStarFilter(filterVal)}
                                 style={{
-                                    background: active ? '#5A7CE2' : '#FFFFFF',
-                                    color: active ? '#FFFFFF' : '#475569',
-                                    border: active ? '1px solid #5A7CE2' : '1px solid #D8D5CC',
+                                    background: active ? '#2454B8' : 'rgba(255, 255, 255, 0.85)',
+                                    color: active ? '#FFFFFF' : '#1E3A8A',
+                                    border: active ? '1px solid #2454B8' : '1px solid #CBD7F5',
                                     borderRadius: '8px',
-                                    padding: '0.38rem 0.85rem',
+                                    padding: '0.4rem 0.9rem',
                                     fontSize: '0.82rem',
-                                    fontWeight: 600,
+                                    fontWeight: 700,
                                     cursor: 'pointer',
                                     fontVariantNumeric: 'tabular-nums',
                                 }}
@@ -228,12 +242,13 @@ export default function AdminDashboard({ onLogout }) {
                     })}
                 </div>
 
-                {/* Flush Review List */}
+                {/* Clean White Feedback Card */}
                 <div
                     style={{
                         background: '#FFFFFF',
-                        borderRadius: '12px',
-                        border: '1px solid #E2E0D8',
+                        borderRadius: '14px',
+                        border: '1px solid #DCE2F2',
+                        boxShadow: '0 2px 10px rgba(90, 124, 226, 0.05)',
                         overflow: 'hidden',
                     }}
                 >
@@ -253,18 +268,19 @@ export default function AdminDashboard({ onLogout }) {
                                     <div
                                         key={fb.id}
                                         style={{
-                                            padding: '1.1rem 1.4rem',
-                                            borderBottom: idx !== filteredFeedback.length - 1 ? '1px solid #EFECE6' : 'none',
+                                            padding: '1.15rem 1.45rem',
+                                            borderBottom:
+                                                idx !== filteredFeedback.length - 1 ? '1px solid #EEF1F8' : 'none',
                                             display: 'flex',
-                                            gap: '0.9rem',
+                                            gap: '0.95rem',
                                             alignItems: 'flex-start',
                                         }}
                                     >
                                         {/* Student Animal Avatar */}
                                         <div
                                             style={{
-                                                width: '36px',
-                                                height: '36px',
+                                                width: '38px',
+                                                height: '38px',
                                                 borderRadius: '50%',
                                                 border: `2px solid ${reviewerAnimal.border}`,
                                                 background: reviewerAnimal.bg,
@@ -291,7 +307,7 @@ export default function AdminDashboard({ onLogout }) {
                                                 }}
                                             >
                                                 <div>
-                                                    <span style={{ fontWeight: 700, color: '#1E2433', fontSize: '0.92rem' }}>
+                                                    <span style={{ fontWeight: 700, color: '#0F172A', fontSize: '0.92rem' }}>
                                                         {fb.username || 'Student'}
                                                     </span>
                                                     <span style={{ color: '#64748B', fontSize: '0.8rem', marginLeft: '8px' }}>
@@ -309,11 +325,11 @@ export default function AdminDashboard({ onLogout }) {
                                                 >
                                                     <span style={{ color: '#F4B41A', fontSize: '0.95rem', letterSpacing: '1.5px' }}>
                                                         {'★'.repeat(Number(fb.rating) || 0)}
-                                                        <span style={{ color: '#E2E0D8' }}>
+                                                        <span style={{ color: '#CBD5E1' }}>
                                                             {'★'.repeat(Math.max(0, 5 - (Number(fb.rating) || 0)))}
                                                         </span>
                                                     </span>
-                                                    <span style={{ fontSize: '0.76rem', color: '#94A3B8' }}>
+                                                    <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
                                                         {fb.created_at ? new Date(fb.created_at).toLocaleDateString() : ''}
                                                     </span>
                                                 </div>
@@ -323,7 +339,7 @@ export default function AdminDashboard({ onLogout }) {
                                                 {fb.comment ? (
                                                     fb.comment
                                                 ) : (
-                                                    <span style={{ color: '#94A3B8', fontStyle: 'italic' }}>
+                                                    <span style={{ color: '#64748B', fontStyle: 'italic' }}>
                                                         No written comment provided.
                                                     </span>
                                                 )}
