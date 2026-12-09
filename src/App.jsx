@@ -12,6 +12,13 @@ import PricingPage from './pages/PricingPage';
 import TopicSelectionPage from './pages/TopicSelectionPage';
 import TutorSelectionPage from './pages/TutorSelectionPage';
 import WhiteboardPage from './pages/WhiteboardPage';
+import {
+  generateConciseBoardTitle,
+  extractBoardSnapshotJson,
+  restoreBoardSnapshotToEditor,
+  fetchUserLessonBoards,
+  fetchFullLessonBoardById,
+} from './utils/boardStorage';
 
 const STORAGE_KEY = 'cikguai_user';
 
@@ -94,71 +101,23 @@ export default function App() {
 
   // Page 6 History State
   const [recentBoards, setRecentBoards] = useState([]);
-
   const [currentBoardId, setCurrentBoardId] = useState(null);
-
-  const generateConciseBoardTitle = ({ topic, fileName, url }) => {
-    if (topic && topic.trim()) {
-      const clean = topic.trim().replace(/\s+/g, ' ');
-      return clean.length > 48 ? `${clean.slice(0, 45).trim()}...` : clean;
-    }
-    if (fileName && fileName.trim()) {
-      const noExt = fileName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
-      return noExt.length > 48 ? `${noExt.slice(0, 45).trim()}...` : noExt;
-    }
-    if (url && url.trim()) {
-      try {
-        const slug = decodeURIComponent(url.split('/').filter(Boolean).pop() || '')
-          .replace(/[-_]+/g, ' ')
-          .replace(/^\d+\s*/, '')
-          .trim();
-        if (slug) return slug.length > 48 ? `${slug.slice(0, 45).trim()}...` : slug;
-      } catch { }
-      return 'Bahan Rujukan Pautan';
-    }
-    return 'Sesi Pembelajaran Baharu';
-  };
-
-  const extractBoardSnapshotJson = (editorInstance) => {
-    const ed = editorInstance || boardEditor;
-    if (!ed) return null;
-
-    try {
-      // 1. tldraw v2.1+ / v3 editor.getSnapshot()
-      if (typeof ed.getSnapshot === 'function') {
-        return JSON.parse(JSON.stringify(ed.getSnapshot()));
-      }
-
-      // 2. tldraw v2.0 store.serialize()
-      if (ed.store && typeof ed.store.serialize === 'function') {
-        return JSON.parse(
-          JSON.stringify({
-            store: ed.store.serialize(),
-            schema: typeof ed.store.schema?.serialize === 'function' ? ed.store.schema.serialize() : undefined,
-          })
-        );
-      }
-
-      // 3. Fallback universal: ambil semua rekod bentuk (shapes, assets, pages) terus dari store
-      if (ed.store && typeof ed.store.allRecords === 'function') {
-        const records = {};
-        for (const rec of ed.store.allRecords()) {
-          records[rec.id] = rec;
-        }
-        return JSON.parse(JSON.stringify({ store: records }));
-      }
-    } catch (err) {
-      console.error('Failed to extract tldraw snapshot:', err);
-    }
-    return null;
-  };
+  const pendingRestoreBoardRef = useRef(null);
+  const isRestoredSessionRef = useRef(false);
+  const lastLessonDataRef = useRef(null);
+  lastLessonDataRef.current = null;
+  const lessonStepsRef = useRef([]);
 
   const autoSaveBoardToSupabase = async (editorInstance, latestChatHistory) => {
     const cleanEmail = (userData?.email || '').toLowerCase().trim();
     if (!cleanEmail) return;
 
-    const snapshotJson = extractBoardSnapshotJson(editorInstance);
+    const snapshotJson = extractBoardSnapshotJson(editorInstance || boardEditor);
     if (!snapshotJson) return;
+    const snapshotWithSteps = {
+      ...snapshotJson,
+      _lesson_steps: lessonStepsRef.current || [],
+    };
 
     const payload = {
       board_snapshot: snapshotJson,
@@ -173,7 +132,11 @@ export default function App() {
           .update(payload)
           .eq('id', currentBoardId);
 
-        if (error) console.error('Auto-save update error:', error);
+        if (error) {
+          console.error('Auto-save update error:', error);
+        } else {
+          await refreshSavedBoards(cleanEmail);
+        }
       } else {
         const boardTitle = generateConciseBoardTitle({
           topic: topicInput,
@@ -194,14 +157,17 @@ export default function App() {
           .select('id')
           .single();
 
-        if (error) console.error('Auto-save insert error:', error);
-        else if (data?.id) setCurrentBoardId(data.id);
+        if (error) {
+          console.error('Auto-save insert error:', error);
+        } else if (data?.id) {
+          setCurrentBoardId(data.id);
+          await refreshSavedBoards(cleanEmail);
+        }
       }
     } catch (err) {
-      console.error('Auto-save exeption', err);
+      console.error('Auto-save exception:', err);
     }
   };
-
 
   // Page 9 Settings State
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -233,6 +199,20 @@ export default function App() {
 
   const boardsStorageKey = `cikguai_boards_${(userData?.email || 'guest').toLowerCase().trim()}`;
 
+  const refreshSavedBoards = async (emailOverride) => {
+    const cleanEmail = (emailOverride || userData?.email || '').toLowerCase().trim();
+    if (!cleanEmail) {
+      setRecentBoards([]);
+      return;
+    }
+
+    const boards = await fetchUserLessonBoards(cleanEmail);
+    setRecentBoards(boards);
+    try {
+      localStorage.setItem(boardsStorageKey, JSON.stringify(boards));
+    } catch { }
+  };
+
   useEffect(() => {
     const cleanEmail = (userData?.email || '').toLowerCase().trim();
     if (!cleanEmail) {
@@ -242,24 +222,82 @@ export default function App() {
 
     try {
       const local = localStorage.getItem(boardsStorageKey);
-      setRecentBoards(local ? JSON.parse(local) : []);
+      const parsed = local ? JSON.parse(local) : [];
+      const normalized = Array.isArray(parsed)
+        ? parsed.map((item, i) =>
+          typeof item === 'string'
+            ? { id: `local_${i}`, title: item, learning_mode: 'Topic', updated_at: null }
+            : item
+        )
+        : [];
+      setRecentBoards(normalized);
     } catch {
       setRecentBoards([]);
     }
 
-    supabase
-      .from('lesson_boards')
-      .select('title')
-      .eq('user_email', cleanEmail)
-      .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (!error && Array.isArray(data)) {
-          const titles = data.map((row) => row.title);
-          setRecentBoards(titles);
-          localStorage.setItem(boardsStorageKey, JSON.stringify(titles));
-        }
-      });
+    refreshSavedBoards(cleanEmail);
   }, [userData?.email, boardsStorageKey]);
+
+  const handleStartNewBoard = () => {
+    pendingRestoreBoardRef.current = null;
+    isRestoredSessionRef.current = false;
+    lessonStepsRef.current = [];
+    lastLessonDataRef.current = null;
+    setCurrentBoardId(null);
+    setTopicInput('');
+    setAttachedFileName('');
+    setAttachedFileData(null);
+    if (attachedFileRef) attachedFileRef.current = null;
+    setAttachedUrl('');
+    attachedUrlRef.current = '';
+    setLearningMode('Topic');
+    setChatHistory([]);
+    setSessionNotes([]);
+    setBoardTurnCount(0);
+    setHasActiveMcq(false);
+    setCurrentSubtitle('');
+  };
+
+  const handleOpenSavedBoard = async (boardSummary) => {
+    if (!boardSummary?.id) return;
+
+    const fullBoard = await fetchFullLessonBoardById(boardSummary.id);
+    if (!fullBoard) {
+      setError(
+        userData.preferred_language === 'Bahasa Melayu'
+          ? 'Gagal memuatkan papan putih yang disimpan.'
+          : 'Failed to load saved whiteboard session.'
+      );
+      return;
+    }
+
+    setCurrentBoardId(fullBoard.id);
+    setTopicInput(fullBoard.title || '');
+    setLearningMode(fullBoard.learning_mode || 'Topic');
+    setAttachedFileName('');
+    setAttachedUrl('');
+
+    const restoredHistory = Array.isArray(fullBoard.chat_history) ? fullBoard.chat_history : [];
+    setChatHistory(restoredHistory);
+
+    const tutorTurns = restoredHistory.filter((m) => m.sender === 'tutor').length;
+    setBoardTurnCount(Math.max(0, tutorTurns - 1));
+    setSessionNotes([]);
+    setHasActiveMcq(false);
+
+    const lastTutorMsg = [...restoredHistory].reverse().find((m) => m.sender === 'tutor');
+    setCurrentSubtitle(
+      lastTutorMsg
+        ? (lastTutorMsg.text || '').replace(/^\[.*?\]\s*/g, '').trim()
+        : ''
+    );
+
+    pendingRestoreBoardRef.current = fullBoard.board_snapshot || null;
+    isRestoredSessionRef.current = true;
+    setHasStartedWriting(false);
+    setLessonIntroPhase('board');
+    setStep(8);
+  };
 
   const prevSpeakingRef = useRef(null);
 
@@ -510,9 +548,7 @@ export default function App() {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem('cikguai_stats');
     setIsSettingsOpen(false);
-    setTopicInput('');
-    setAttachedFileName('');
-    setAttachedUrl('');
+    handleStartNewBoard();
     setSelectedTutor('Marcel');
     setStats(defaultStats);
     setUserData({
@@ -652,6 +688,8 @@ export default function App() {
         setSubscribedSuccessPlan={setSubscribedSuccessPlan}
         generateConciseBoardTitle={generateConciseBoardTitle}
         setCurrentBoardId={setCurrentBoardId}
+        onOpenSavedBoard={handleOpenSavedBoard}
+        onNewBoard={handleStartNewBoard}
       />
     );
   }
@@ -1595,7 +1633,6 @@ export default function App() {
             let drewFromDom = false;
 
             if (shapeEl) {
-              // Cari semua nod teks sebenar dalam bentuk tldraw
               const walker = document.createTreeWalker(shapeEl, NodeFilter.SHOW_TEXT);
               const textNodes = [];
               let combined = '';
@@ -1616,7 +1653,6 @@ export default function App() {
                   range.setStart(startEntry.node, domIdx - startEntry.start);
                   range.setEnd(endEntry.node, endIdx - endEntry.start);
 
-                  // Dapatkan kotak tepat mengikut baris (jika frasa terpotong 2 baris, lukis 2 bujur kemas)
                   const rects = Array.from(range.getClientRects()).filter((r) => r.width > 4 && r.height > 4);
                   for (const rect of rects) {
                     const topLeft = ed.screenToPage({ x: rect.left, y: rect.top });
@@ -1644,7 +1680,6 @@ export default function App() {
               }
             }
 
-            // Sandaran jika elemen DOM belum sempat dirender
             if (!drewFromDom) {
               const bounds = textShape ? ed.getShapePageBounds(textShape.id) : null;
               const boxWidth = bounds ? bounds.width : 480;
@@ -1895,9 +1930,30 @@ export default function App() {
     setPenPos(null);
   };
 
-  const runWhiteboardSequence = async (editorInstance) => {
+  const runWhiteboardSequence = async (editorInstance, cachedLessonData = null) => {
     const ed = editorInstance || boardEditor;
     if (!ed || isWritingRef.current) return;
+
+    // Jika pelajar membuka papan putih tersimpan daripada sidebar (bukan klik butang Replay), pulihkan snapshot dahulu
+    if (isRestoredSessionRef.current && !cachedLessonData) {
+      const snapshotToRestore = pendingRestoreBoardRef.current;
+      if (snapshotToRestore && Object.keys(snapshotToRestore).length > 0) {
+        if (Array.isArray(snapshotToRestore._lesson_steps) && snapshotToRestore._lesson_steps.length > 0) {
+          lessonStepsRef.current = snapshotToRestore._lesson_steps;
+        }
+        const existingIds = Array.from(ed.getCurrentPageShapeIds());
+        if (existingIds.length > 0) ed.deleteShapes(existingIds);
+
+        const restored = restoreBoardSnapshotToEditor(ed, snapshotToRestore);
+        if (restored && typeof ed.zoomToFit === 'function') {
+          setTimeout(() => {
+            try { ed.zoomToFit({ animation: { duration: 350 } }); } catch { }
+          }, 120);
+        }
+      }
+      return;
+    }
+
     if (isDailyLimitReached) {
       alert(
         isBM
@@ -1915,53 +1971,65 @@ export default function App() {
       setBoardTurnCount(0);
       questionNumRef.current = 1;
       setHasActiveMcq(false);
-      recordStudyProgress();
+      if (!cachedLessonData) {
+        recordStudyProgress();
+      }
 
       setCurrentSubtitle(
-        isBM
-          ? `Cikgu ${selectedTutor} sedang menyediakan nota ${lessonTopic}...`
-          : `Tutor ${selectedTutor} is preparing notes for ${lessonTopic}...`
+        cachedLessonData
+          ? isBM
+            ? `Mengulang semula nota ${lessonTopic}...`
+            : `Replaying notes for ${lessonTopic}...`
+          : isBM
+            ? `Cikgu ${selectedTutor} sedang menyediakan nota ${lessonTopic}...`
+            : `Tutor ${selectedTutor} is preparing notes for ${lessonTopic}...`
       );
 
       try {
-        const activeFile = attachedFileRef.current;
-        const activeUrl = attachedUrlRef.current?.trim() || attachedUrl.trim();
+        let aiData = cachedLessonData;
 
-        const studentCallName =
-          (userData.username || '').trim() ||
-          (userData.email ? userData.email.split('@')[0] : isBM ? 'Pelajar' : 'Student');
+        if (!aiData) {
+          const activeFile = attachedFileRef.current;
+          const activeUrl = attachedUrlRef.current?.trim() || attachedUrl.trim();
 
-        const promptMsg = activeFile
-          ? `Sapa dan panggil nama pelajar "${studentCallName}" dalam tutor_speech (jangan guna panggilan generik "pelajar"). Sila baca soalan-soalan dalam gambar kerja rumah "${activeFile.name}"${lessonTopic ? ` (arahan pelajar: "${lessonTopic}")` : ''}. Mulakan dengan Soalan 1 dalam gambar ini, tulis ayat soalan tersebut di papan putih, dan bimbing ${studentCallName} mencari jawapan langkah demi langkah tanpa terus memberi jawapan akhir.`
-          : activeUrl
-            ? `Sapa dan panggil nama pelajar "${studentCallName}" dalam tutor_speech (jangan guna panggilan generik "pelajar"). Sila rujuk pautan pembelajaran ini: ${activeUrl}${lessonTopic ? ` (fokus pelajar: "${lessonTopic}")` : ''}. Terangkan konsep utama daripada sumber tersebut di papan putih berserta satu contoh jelas.`
-            : `Sapa dan panggil nama pelajar "${studentCallName}" dengan mesra dalam tutor_speech (jangan guna panggilan generik "pelajar"), kemudian mulakan pengajaran topik "${lessonTopic}" dengan satu konsep asas dan satu contoh jelas.`;
+          const studentCallName =
+            (userData.username || '').trim() ||
+            (userData.email ? userData.email.split('@')[0] : isBM ? 'Pelajar' : 'Student');
 
-        const cleanTopicFromUrl = activeUrl
-          ? decodeURIComponent(activeUrl.split('/').filter(Boolean).pop() || '')
-            .replace(/[-_]+/g, ' ')
-            .replace(/^\d+\s*/, '')
-            .trim()
-          : '';
+          const promptMsg = activeFile
+            ? `Sapa dan panggil nama pelajar "${studentCallName}" dalam tutor_speech (jangan guna panggilan generik "pelajar"). Sila baca soalan-soalan dalam gambar kerja rumah "${activeFile.name}"${lessonTopic ? ` (arahan pelajar: "${lessonTopic}")` : ''}. Mulakan dengan Soalan 1 dalam gambar ini, tulis ayat soalan tersebut di papan putih, dan bimbing ${studentCallName} mencari jawapan langkah demi langkah tanpa terus memberi jawapan akhir.`
+            : activeUrl
+              ? `Sapa dan panggil nama pelajar "${studentCallName}" dalam tutor_speech (jangan guna panggilan generik "pelajar"). Sila rujuk pautan pembelajaran ini: ${activeUrl}${lessonTopic ? ` (fokus pelajar: "${lessonTopic}")` : ''}. Terangkan konsep utama daripada sumber tersebut di papan putih berserta satu contoh jelas.`
+              : `Sapa dan panggil nama pelajar "${studentCallName}" dengan mesra dalam tutor_speech (jangan guna panggilan generik "pelajar"), kemudian mulakan pengajaran topik "${lessonTopic}" dengan satu konsep asas dan satu contoh jelas.`;
 
-        const finalTopic =
-          lessonTopic && !lessonTopic.startsWith('http')
-            ? lessonTopic
-            : cleanTopicFromUrl || (isBM ? 'Bahan Rujukan Pautan' : 'Reference Link Lesson');
+          const cleanTopicFromUrl = activeUrl
+            ? decodeURIComponent(activeUrl.split('/').filter(Boolean).pop() || '')
+              .replace(/[-_]+/g, ' ')
+              .replace(/^\d+\s*/, '')
+              .trim()
+            : '';
 
-        const result = await generateWhiteboardLesson({
-          userMessage: promptMsg,
-          chatHistory: [],
-          username: studentCallName,
-          gradeLevel: userData.grade_level,
-          preferredLanguage: userData.preferred_language,
-          learningMode,
-          tutorName: selectedTutor,
-          lessonTopic: finalTopic,
-          attachedFile: activeFile,
-          attachedUrl: activeUrl,
-        });
-        const aiData = result.data;
+          const finalTopic =
+            lessonTopic && !lessonTopic.startsWith('http')
+              ? lessonTopic
+              : cleanTopicFromUrl || (isBM ? 'Bahan Rujukan Pautan' : 'Reference Link Lesson');
+
+          const result = await generateWhiteboardLesson({
+            userMessage: promptMsg,
+            chatHistory: [],
+            username: studentCallName,
+            gradeLevel: userData.grade_level,
+            preferredLanguage: userData.preferred_language,
+            learningMode,
+            tutorName: selectedTutor,
+            lessonTopic: finalTopic,
+            attachedFile: activeFile,
+            attachedUrl: activeUrl,
+          });
+          aiData = result.data;
+          lastLessonDataRef.current = aiData;
+        }
+
         const firstMcq =
           Array.isArray(aiData.mcq_options) && aiData.mcq_options.length > 0
             ? ` | Pilihan MCQ: ${aiData.mcq_options.join(' | ')}`
@@ -1974,9 +2042,13 @@ export default function App() {
           },
         ];
         setChatHistory(initialHistory);
-
+        if (!cachedLessonData) {
+          lessonStepsRef.current[0] = { aiData, x: 90, y: 80, isFirst: true, qNum: 1 };
+        }
         await renderLessonToBoard(ed, aiData, 90, 80, true, 1);
-        await autoSaveBoardToSupabase(ed, initialHistory);
+        if (!cachedLessonData) {
+          await autoSaveBoardToSupabase(ed, initialHistory);
+        }
       } catch (err) {
         console.error('AI Whiteboard error, guna skrip sandaran:', err);
         ed.createShape({
@@ -2083,14 +2155,25 @@ export default function App() {
       });
 
       const aiData = result.data;
+      lastLessonDataRef.current = aiData;
+      const nextMcq =
+        Array.isArray(aiData.mcq_options) && aiData.mcq_options.length > 0
+          ? ` | Pilihan MCQ: ${aiData.mcq_options.join(' | ')}`
+          : '';
+
       const nextHistory = [
         ...updatedHistory,
         {
           sender: 'tutor',
-          text: `[Sudah ditulis di papan: ${aiData.example_text} | ${aiData.meaning_or_takeaway}] ${aiData.tutor_speech} ${aiData.follow_up_question || ''}`,
+          text: `[Sudah ditulis di papan: ${aiData.example_text}${nextMcq} | ${aiData.meaning_or_takeaway}] ${aiData.tutor_speech} ${aiData.follow_up_question || ''}`,
         },
       ];
       setChatHistory(nextHistory);
+
+      lessonStepsRef.current = [
+        ...lessonStepsRef.current,
+        { aiData, x: nextX, y: nextY, isFirst: false, qNum: nextTurn + 1 },
+      ];
 
       await renderLessonToBoard(boardEditor, aiData, nextX, nextY, false, nextTurn + 1);
       await autoSaveBoardToSupabase(boardEditor, nextHistory);
@@ -2233,7 +2316,162 @@ export default function App() {
         : '50:50 Hint please! Refer to the exact MCQ options below, identify the correct answer first (DO NOT eliminate it), then eliminate 2 WRONG options and explain why they are wrong using their exact wording.') + contextText
     );
   };
+  const rephraseReplaySpeech = (step, index, total) => {
+    const rawSpeech = (step.aiData?.tutor_speech || '').trim();
+    const followUp = (step.aiData?.follow_up_question || '').trim();
+    const takeaway = (step.aiData?.meaning_or_takeaway || '').trim();
 
+    if (isBM) {
+      const openers = [
+        'Baik, mari kita ulang semula dari mula supaya lebih melekat.',
+        'Seterusnya, mari kita teliti semula bahagian kedua ini.',
+        'Sekarang kita masuk pula ke bahagian latihan ini.',
+        'Dan untuk bahagian terakhir ini, mari kita semak semula jawapan dan konsepnya.',
+      ];
+      const opener = openers[index] || `Mari kita imbas kembali bahagian ke-${index + 1} ini.`;
+
+      // Kekalkan penerangan penuh asal cikgu + tambah kesimpulan & soalan
+      const body = rawSpeech || takeaway;
+      const closing =
+        followUp && !body.includes(followUp)
+          ? followUp
+          : index === total - 1
+            ? 'Itulah keseluruhan ulangan nota kita. Ada mana-mana bahagian yang masih kurang jelas?'
+            : '';
+
+      return [opener, body, closing].filter(Boolean).join(' ');
+    }
+
+    const openersEn = [
+      "Alright, let's recap from the very beginning so everything clicks.",
+      "Next, let's revisit this second part together.",
+      "Now let's review this practice question again.",
+      "Finally, let's recap how we solved this last part.",
+    ];
+    const openerEn = openersEn[index] || `Let's review part ${index + 1} again.`;
+    const bodyEn = rawSpeech || takeaway;
+    const closingEn =
+      followUp && !bodyEn.includes(followUp)
+        ? followUp
+        : index === total - 1
+          ? 'That wraps up our recap! Which part would you like to practice next?'
+          : '';
+
+    return [openerEn, bodyEn, closingEn].filter(Boolean).join(' ');
+  };
+
+  const handleReplayLesson = async () => {
+    if (!boardEditor || isWritingRef.current) return;
+    if (window.currentTutorAudio) window.currentTutorAudio.pause();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+    let steps = lessonStepsRef.current;
+
+    // Jika sesi lama belum mempunyai _lesson_steps, bina semula langkah daripada chatHistory
+    // dan selamatkan gambar sedia ada di atas kanvas mengikut posisi X lajur
+    if ((!Array.isArray(steps) || steps.length === 0) && Array.isArray(chatHistory)) {
+      const existingShapes = boardEditor.getCurrentPageShapes();
+      const existingImages = existingShapes
+        .filter((s) => s.type === 'image' && s.props?.assetId)
+        .map((s) => {
+          const asset = boardEditor.getAsset(s.props.assetId);
+          return { x: s.x, src: asset?.props?.src || null };
+        })
+        .filter((img) => img.src);
+
+      // Selamatkan cabang peta minda sedia ada di lajur pertama (jika ada)
+      const existingMindmap = existingShapes
+        .filter((s) => s.type === 'text' && s.x < 580 && s.y > 130 && s.y < 360)
+        .map((s) => {
+          const content = s.props?.richText?.content?.[0]?.content?.[0]?.text || '';
+          return content.trim();
+        })
+        .filter((t) => t && t !== lessonTopic);
+
+      const tutorTurns = chatHistory.filter((m) => m.sender === 'tutor');
+      if (tutorTurns.length > 0) {
+        steps = tutorTurns.map((msg, idx) => {
+          const colX = 90 + idx * 540;
+          const bracketMatch = msg.text.match(/^\[Sudah ditulis di papan:\s*(.*?)\]\s*(.*)$/s);
+          const boardPart = bracketMatch ? bracketMatch[1] : '';
+          const speechPart = bracketMatch ? bracketMatch[2] : msg.text;
+          const parts = boardPart.split('|').map((s) => s.trim());
+
+          const exampleText = parts[0] || '';
+          const takeaway = parts[parts.length - 1] || '';
+          const mcqParts = parts.slice(1, -1).map((opt) => opt.replace(/^Pilihan MCQ:\s*/i, '').trim());
+          const matchedImg = existingImages.find((img) => Math.abs(img.x - colX) < 200);
+
+          // Ekstrak ayat soalan terakhir daripada speechPart (jika ada tanda '?')
+          const sentences = speechPart.split(/(?<=[.!?])\s+/);
+          const questionSentence = [...sentences].reverse().find((s) => s.includes('?')) || '';
+
+          return {
+            aiData: {
+              board_title: idx === 0 ? lessonTopic : undefined,
+              mindmap_branches: idx === 0 && existingMindmap.length > 1 ? existingMindmap.slice(0, 6) : undefined,
+              example_text: exampleText,
+              mcq_options: mcqParts.length > 0 ? mcqParts : undefined,
+              imageDataUrl: matchedImg ? matchedImg.src : undefined,
+              meaning_or_takeaway: takeaway,
+              tutor_speech: speechPart,
+              follow_up_question: questionSentence,
+            },
+            x: colX,
+            y: 80,
+            isFirst: idx === 0,
+            qNum: idx + 1,
+          };
+        });
+        lessonStepsRef.current = steps;
+      }
+    }
+
+    // Padam papan dan main semula dari Lajur 1 hingga Lajur terakhir
+    if (Array.isArray(steps) && steps.length > 0) {
+      isWritingRef.current = true;
+      try {
+        const existingIds = Array.from(boardEditor.getCurrentPageShapeIds());
+        if (existingIds.length > 0) boardEditor.deleteShapes(existingIds);
+
+        for (let i = 0; i < steps.length; i++) {
+          const step = steps[i];
+          const variedData = {
+            ...step.aiData,
+            tutor_speech: rephraseReplaySpeech(step, i, steps.length),
+          };
+          await renderLessonToBoard(
+            boardEditor,
+            variedData,
+            step.x,
+            step.y,
+            step.isFirst,
+            step.qNum
+          );
+        }
+      } finally {
+        isWritingRef.current = false;
+      }
+      return;
+    }
+
+    // Sandaran jika papan dipulihkan daripada sejarah lama (tiada steps dalam memori)
+    const lastTutorMsg = [...(chatHistory || [])]
+      .reverse()
+      .find((m) => m.sender === 'tutor');
+
+    if (lastTutorMsg) {
+      const cleanSpeech = lastTutorMsg.text
+        .replace(/^\[Sudah ditulis di papan:.*?\]\s*/i, '')
+        .trim();
+      setCurrentSubtitle(cleanSpeech);
+      speakText(cleanSpeech);
+      return;
+    }
+
+    isWritingRef.current = false;
+    runWhiteboardSequence(boardEditor, lastLessonDataRef?.current || null);
+  };
   return (
     <WhiteboardPage
       t={t}
@@ -2291,6 +2529,8 @@ export default function App() {
       settingsDraft={settingsDraft}
       setSettingsDraft={setSettingsDraft}
       handleSaveSettings={handleSaveSettings}
+      lastLessonDataRef={lastLessonDataRef}
+      onReplayLesson={handleReplayLesson}
     />
   );
 }

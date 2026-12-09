@@ -42,6 +42,8 @@ export default function TopicSelectionPage({
     setSubscribedSuccessPlan,
     generateConciseBoardTitle,
     setCurrentBoardId,
+    onOpenSavedBoard,
+    onNewBoard,
 }) {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [showUrlInput, setShowUrlInput] = useState(false);
@@ -72,12 +74,7 @@ export default function TopicSelectionPage({
             : topicInput.trim() || attachedFileName || attachedUrl.trim();
 
         const cleanEmail = (userData?.email || '').toLowerCase().trim();
-
-        if (boardTitle && !recentBoards.includes(boardTitle)) {
-            const updatedBoards = [boardTitle, ...recentBoards];
-            setRecentBoards(updatedBoards);
-            localStorage.setItem(boardsStorageKey, JSON.stringify(updatedBoards));
-        }
+        let insertedBoard = null;
 
         if (cleanEmail) {
             const { data, error } = await supabase
@@ -87,23 +84,40 @@ export default function TopicSelectionPage({
                         user_email: cleanEmail,
                         title: boardTitle,
                         learning_mode: learningMode,
+                        updated_at: new Date().toISOString(),
                     },
                 ])
-                .select('id')
+                .select('id, title, learning_mode, updated_at')
                 .single();
 
             if (error) {
                 console.error('Error saving board to Supabase:', error);
-            } else if (data?.id && setCurrentBoardId) {
-                setCurrentBoardId(data.id);
+            } else if (data) {
+                insertedBoard = data;
+                if (setCurrentBoardId) setCurrentBoardId(data.id);
             }
         }
+
+        const newBoardEntry = insertedBoard || {
+            id: `local_${Date.now()}`,
+            title: boardTitle,
+            learning_mode: learningMode,
+            updated_at: new Date().toISOString(),
+        };
+
+        setRecentBoards((prev) => {
+            const filtered = prev.filter((b) => b.id !== newBoardEntry.id);
+            const updatedBoards = [newBoardEntry, ...filtered];
+            localStorage.setItem(boardsStorageKey, JSON.stringify(updatedBoards));
+            return updatedBoards;
+        });
 
         setError('');
         onStartLesson();
     };
 
-    const handleRenameBoard = (oldTitle, idx) => {
+    const handleRenameBoard = (boardObj, idx) => {
+        const oldTitle = typeof boardObj === 'string' ? boardObj : boardObj.title;
         const newTitle = window.prompt(
             lang === 'Bahasa Melayu' ? 'Tukar nama papan putih:' : 'Rename board:',
             oldTitle
@@ -114,24 +128,29 @@ export default function TopicSelectionPage({
         const cleanEmail = (userData?.email || '').toLowerCase().trim();
 
         setRecentBoards((prev) => {
-            const updated = prev.map((item, i) => (i === idx ? cleanNewTitle : item));
+            const updated = prev.map((item, i) =>
+                i === idx
+                    ? typeof item === 'string'
+                        ? { id: `local_${i}`, title: cleanNewTitle, learning_mode: 'Topic', updated_at: new Date().toISOString() }
+                        : { ...item, title: cleanNewTitle }
+                    : item
+            );
             localStorage.setItem(boardsStorageKey, JSON.stringify(updated));
             return updated;
         });
 
-        if (cleanEmail) {
+        if (cleanEmail && boardObj?.id && !String(boardObj.id).startsWith('local_')) {
             supabase
                 .from('lesson_boards')
                 .update({ title: cleanNewTitle })
-                .eq('user_email', cleanEmail)
-                .eq('title', oldTitle)
+                .eq('id', boardObj.id)
                 .then(({ error }) => {
                     if (error) console.error('Error renaming board in Supabase:', error);
                 });
         }
     };
 
-    const handleDeleteBoard = async (boardTitle, idx) => {
+    const handleDeleteBoard = async (boardObj, idx) => {
         const cleanEmail = (userData?.email || '').toLowerCase().trim();
 
         setRecentBoards((prev) => {
@@ -140,16 +159,27 @@ export default function TopicSelectionPage({
             return updated;
         });
 
-        if (cleanEmail) {
+        if (cleanEmail && boardObj?.id && !String(boardObj.id).startsWith('local_')) {
             const { error } = await supabase
                 .from('lesson_boards')
                 .delete()
-                .eq('user_email', cleanEmail)
-                .eq('title', boardTitle);
+                .eq('id', boardObj.id);
 
             if (error) {
                 console.error('Error deleting board from Supabase:', error);
             }
+        }
+    };
+
+    const formatBoardDate = (isoString) => {
+        if (!isoString) return '';
+        try {
+            return new Date(isoString).toLocaleDateString(
+                lang === 'Bahasa Melayu' ? 'ms-MY' : 'en-GB',
+                { day: '2-digit', month: 'short' }
+            );
+        } catch {
+            return '';
         }
     };
 
@@ -181,10 +211,7 @@ export default function TopicSelectionPage({
                         type="button"
                         className="sidebar-nav-btn"
                         onClick={() => {
-                            setTopicInput('');
-                            setAttachedFileName('');
-                            setAttachedUrl('');
-                            setLearningMode('Topic');
+                            if (onNewBoard) onNewBoard();
                             setIsSidebarOpen(false);
                         }}
                     >
@@ -205,68 +232,92 @@ export default function TopicSelectionPage({
                             {t.noBoards}
                         </p>
                     ) : (
-                        recentBoards.map((board, idx) => (
-                            <div
-                                key={idx}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    gap: '0.35rem',
-                                }}
-                            >
-                                <button
-                                    type="button"
-                                    className="sidebar-recent-item"
-                                    style={{ flex: 1, marginBottom: 0 }}
-                                    title={board}
-                                    onClick={() => {
-                                        setTopicInput(board);
-                                        setIsSidebarOpen(false);
-                                    }}
-                                >
-                                    {board}
-                                </button>
-                                <button
-                                    type="button"
-                                    title="Rename board"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleRenameBoard(board, idx);
-                                    }}
+                        recentBoards.map((board, idx) => {
+                            const boardTitle = typeof board === 'string' ? board : board.title;
+                            const boardMode = typeof board === 'object' ? board.learning_mode : 'Topic';
+                            const boardDate = typeof board === 'object' ? formatBoardDate(board.updated_at) : '';
+
+                            return (
+                                <div
+                                    key={board?.id || idx}
                                     style={{
-                                        background: 'none',
-                                        border: 'none',
-                                        color: '#64748B',
-                                        cursor: 'pointer',
-                                        padding: '0.35rem 0.35rem',
-                                        fontSize: '0.8rem',
-                                        borderRadius: '6px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: '0.35rem',
+                                        marginBottom: '4px',
                                     }}
                                 >
-                                    ✏️
-                                </button>
-                                <button
-                                    type="button"
-                                    title="Delete board"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleDeleteBoard(board, idx);
-                                    }}
-                                    style={{
-                                        background: 'none',
-                                        border: 'none',
-                                        color: '#94A3B8',
-                                        cursor: 'pointer',
-                                        padding: '0.35rem 0.5rem',
-                                        fontSize: '0.85rem',
-                                        borderRadius: '6px',
-                                    }}
-                                >
-                                    ✕
-                                </button>
-                            </div>
-                        ))
+                                    <button
+                                        type="button"
+                                        className="sidebar-recent-item"
+                                        style={{
+                                            flex: 1,
+                                            marginBottom: 0,
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'flex-start',
+                                            gap: '2px',
+                                            textAlign: 'left',
+                                        }}
+                                        title={boardTitle}
+                                        onClick={() => {
+                                            setIsSidebarOpen(false);
+                                            if (onOpenSavedBoard && board?.id && !String(board.id).startsWith('local_')) {
+                                                onOpenSavedBoard(board);
+                                            } else {
+                                                setTopicInput(boardTitle);
+                                            }
+                                        }}
+                                    >
+                                        <span style={{ fontWeight: 600, fontSize: '0.83rem', color: '#1E2433' }}>
+                                            {boardTitle}
+                                        </span>
+                                        <span style={{ fontSize: '0.7rem', color: '#64748B' }}>
+                                            {boardMode || 'Topic'}{boardDate ? ` • ${boardDate}` : ''}
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        title="Rename board"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleRenameBoard(board, idx);
+                                        }}
+                                        style={{
+                                            background: 'none',
+                                            border: 'none',
+                                            color: '#64748B',
+                                            cursor: 'pointer',
+                                            padding: '0.35rem 0.35rem',
+                                            fontSize: '0.8rem',
+                                            borderRadius: '6px',
+                                        }}
+                                    >
+                                        ✏️
+                                    </button>
+                                    <button
+                                        type="button"
+                                        title="Delete board"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDeleteBoard(board, idx);
+                                        }}
+                                        style={{
+                                            background: 'none',
+                                            border: 'none',
+                                            color: '#94A3B8',
+                                            cursor: 'pointer',
+                                            padding: '0.35rem 0.5rem',
+                                            fontSize: '0.85rem',
+                                            borderRadius: '6px',
+                                        }}
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                            );
+                        })
                     )}
                 </aside>
             )}

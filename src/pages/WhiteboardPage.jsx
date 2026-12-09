@@ -56,6 +56,8 @@ export default function WhiteboardPage({
     settingsDraft,
     setSettingsDraft,
     handleSaveSettings,
+    lastLessonDataRef,
+    onReplayLesson,
 }) {
     const studentAnimal = getStudentAnimalAvatar(userData?.email);
 
@@ -449,11 +451,9 @@ export default function WhiteboardPage({
                     className="cikguai-circle-btn"
                     title={isBM ? 'Ulang Kuliah' : 'Replay Lesson'}
                     onClick={() => {
-                        if (!boardEditor) return;
-                        if (window.currentTutorAudio) window.currentTutorAudio.pause();
-                        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-                        isWritingRef.current = false;
-                        runWhiteboardSequence(boardEditor);
+                        if (typeof onReplayLesson === 'function') {
+                            onReplayLesson();
+                        }
                     }}
                 >
                     ↻
