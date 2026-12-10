@@ -9,6 +9,7 @@ import { UI_TEXT } from './constants/uiContent';
 import AdminDashboard from './pages/AdminDashboard';
 import OnboardingPage from './pages/OnboardingPage';
 import PricingPage from './pages/PricingPage';
+import { getUserProfile, updateUserProfile } from './utils/profileService';
 import TopicSelectionPage from './pages/TopicSelectionPage';
 import TutorSelectionPage from './pages/TutorSelectionPage';
 import WhiteboardPage from './pages/WhiteboardPage';
@@ -185,6 +186,42 @@ export default function App() {
     mic_on_default: false,
     preferred_tutor: 'Marcel',
   });
+
+  useEffect(() => {
+    const cleanEmail = (userData.email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@') || !userData.onboarding_complete) {
+      return;
+    }
+
+    let isMounted = true;
+    getUserProfile({ id: userData.id, email: cleanEmail }).then(({ data, error }) => {
+      if (!isMounted || error || !data) return;
+
+      const formattedPlan = data.plan_tier
+        ? data.plan_tier.charAt(0).toUpperCase() + data.plan_tier.slice(1)
+        : 'Free';
+
+      const syncedUser = {
+        ...userData,
+        id: data.id,
+        email: data.email,
+        username: data.username || userData.username,
+        grade_level: data.grade_level || userData.grade_level,
+        preferred_language: data.preferred_language || userData.preferred_language,
+        preferred_tutor: data.tutor_name || userData.preferred_tutor,
+        subscription_plan: formattedPlan,
+        parent_email: data.parent_email || '',
+        speech_speed: Number(data.speech_speed) || 1.0,
+      };
+
+      setUserData(syncedUser);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(syncedUser));
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const statsStorageKey = `cikguai_stats_${(userData?.email || 'guest').toLowerCase().trim()}`;
 
@@ -431,7 +468,7 @@ export default function App() {
     }
   }, []);
 
-  const updateAndSave = (updates, nextStep) => {
+  const updateAndSave = async (updates, nextStep) => {
     const updated = { ...userData, ...updates };
     setUserData(updated);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
@@ -440,38 +477,19 @@ export default function App() {
 
     const cleanEmail = (updated.email || '').trim().toLowerCase();
     if (cleanEmail && cleanEmail.includes('@')) {
-      supabase
-        .from('profiles')
-        .upsert(
-          {
-            email: cleanEmail,
-            ...(updated.password ? { password: updated.password } : {}),
-            username: updated.username || cleanEmail.split('@')[0],
-            grade_level:
-              updated.grade_level ||
-              'Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)',
-            preferred_language: updated.preferred_language || 'English',
-            tutor_name: updated.preferred_tutor || 'Marcel',
-            plan_tier: (updated.subscription_plan || 'Free').toLowerCase(),
-            parent_email:
-              (updated.parent_email || '').trim().toLowerCase() || null,
-            last_active_at: new Date().toISOString(),
-            inactivity_notified: false,
-          },
-          { onConflict: 'email' }
-        )
-        .select()
-        .maybeSingle()
-        .then(({ data, error }) => {
-          if (error) {
-            console.error('Error syncing profile in Supabase:', error);
-          } else if (data && !updated.id) {
-            const withId = { ...updated, id: data.id };
-            setUserData(withId);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(withId));
-          }
-        });
+      const { data, error } = await updateUserProfile(updated);
+      if (error) {
+        console.error('Error syncing profile in Supabase:', error);
+        return { success: false, error };
+      }
+      if (data && !updated.id) {
+        const withId = { ...updated, id: data.id };
+        setUserData(withId);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(withId));
+      }
+      return { success: true, data };
     }
+    return { success: true };
   };
 
   const touchStudentActivity = (email) => {
@@ -538,10 +556,24 @@ export default function App() {
     setIsSettingsOpen(true);
   };
 
-  const handleSaveSettings = (e) => {
+  const handleSaveSettings = async (e) => {
     e.preventDefault();
-    updateAndSave(settingsDraft);
+    const res = await updateAndSave(settingsDraft);
     setIsSettingsOpen(false);
+
+    if (res && !res.success) {
+      alert(
+        isBM
+          ? 'Tetapan disimpan secara tempatan, tetapi gagal disegerakkan ke awan.'
+          : 'Settings saved locally, but failed to sync to cloud.'
+      );
+    } else {
+      alert(
+        isBM
+          ? 'Tetapan berjaya disimpan ke awan!'
+          : 'Settings saved successfully!'
+      );
+    }
   };
 
   const handleResetDemo = () => {
@@ -608,6 +640,7 @@ export default function App() {
               preferred_tutor: profile.tutor_name || 'Marcel',
               subscription_plan: formattedPlan,
               parent_email: profile.parent_email || '',
+              speech_speed: Number(profile.speech_speed) || 1.0,
               onboarding_complete: true,
             },
             6
