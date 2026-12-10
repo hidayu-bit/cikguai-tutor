@@ -293,8 +293,8 @@ export default function App() {
     setBoardTurnCount(0);
     setHasActiveMcq(false);
     setCurrentSubtitle('');
+    setHasStartedWriting(false);
   };
-
   const handleOpenSavedBoard = async (boardSummary) => {
     if (!boardSummary?.id) return;
 
@@ -561,15 +561,17 @@ export default function App() {
     const res = await updateAndSave(settingsDraft);
     setIsSettingsOpen(false);
 
+    const isMalay = settingsDraft.preferred_language === 'Bahasa Melayu';
+
     if (res && !res.success) {
       alert(
-        isBM
+        isMalay
           ? 'Tetapan disimpan secara tempatan, tetapi gagal disegerakkan ke awan.'
           : 'Settings saved locally, but failed to sync to cloud.'
       );
     } else {
       alert(
-        isBM
+        isMalay
           ? 'Tetapan berjaya disimpan ke awan!'
           : 'Settings saved successfully!'
       );
@@ -708,8 +710,12 @@ export default function App() {
         error={error}
         setError={setError}
         updateAndSave={updateAndSave}
-        onStartLesson={() => setStep(7)}
-        onChangePlan={() => setStep(5)}
+        onStartLesson={() => {
+          isRestoredSessionRef.current = false;
+          pendingRestoreBoardRef.current = null;
+          setHasStartedWriting(false);
+          setStep(7);
+        }} onChangePlan={() => setStep(5)}
         onLogout={handleResetDemo}
         isSettingsOpen={isSettingsOpen}
         setIsSettingsOpen={setIsSettingsOpen}
@@ -739,7 +745,9 @@ export default function App() {
         updateAndSave={updateAndSave}
         onBack={() => setStep(6)}
         onContinue={() => {
-          setLessonIntroPhase('welcome');
+          const isMidSession =
+            chatHistory.length > 0 || Boolean(pendingRestoreBoardRef.current);
+          setLessonIntroPhase(isMidSession ? 'board' : 'welcome');
           updateAndSave({ preferred_tutor: selectedTutor }, 8);
         }}
         onChangePlan={() => setStep(5)}
@@ -1967,7 +1975,7 @@ export default function App() {
     const ed = editorInstance || boardEditor;
     if (!ed || isWritingRef.current) return;
 
-    // Jika pelajar membuka papan putih tersimpan daripada sidebar (bukan klik butang Replay), pulihkan snapshot dahulu
+    // Jika sesi ini dipulihkan dari sidebar atau selepas tukar tutor, pulihkan snapshot sahaja (jangan jana baru)
     if (isRestoredSessionRef.current && !cachedLessonData) {
       const snapshotToRestore = pendingRestoreBoardRef.current;
       if (snapshotToRestore && Object.keys(snapshotToRestore).length > 0) {
@@ -2545,7 +2553,19 @@ export default function App() {
       setShowTranscript={setShowTranscript}
       chatHistory={chatHistory}
       currentSubtitle={currentSubtitle}
-      onSwitchTutor={() => setStep(7)}
+      onSwitchTutor={() => {
+        if (window.currentTutorAudio) window.currentTutorAudio.pause();
+        setSpeakingTutor(null);
+        if (boardEditor) {
+          const snap = extractBoardSnapshotJson(boardEditor);
+          if (snap) {
+            pendingRestoreBoardRef.current = snap;
+            isRestoredSessionRef.current = true;
+          }
+        }
+        setHasStartedWriting(false);
+        setStep(7);
+      }}
       isFollowingTutor={isFollowingTutor}
       setIsFollowingTutor={setIsFollowingTutor}
       isMuted={isMuted}
