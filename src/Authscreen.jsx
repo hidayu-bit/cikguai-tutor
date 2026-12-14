@@ -25,7 +25,7 @@ export default function AuthScreen({ onAuthSuccess, onStartOnboarding }) {
             setErrorMsg(
                 isAdminLogin
                     ? 'Invalid email format. Example: admin@cikguai.com'
-                    : 'Invalid email format. Example: student@example.com'
+                    : 'Invalid email format. Example: student@yopmail.com'
             );
             return false;
         }
@@ -234,7 +234,7 @@ export default function AuthScreen({ onAuthSuccess, onStartOnboarding }) {
                                 type="email"
                                 required
                                 className="input-field studdy-input"
-                                placeholder={isAdminLogin ? 'admin@cikguai.com' : 'student@example.com'}
+                                placeholder={isAdminLogin ? 'admin@cikguai.com' : 'student@yopmail.com'}
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                             />
