@@ -6,6 +6,7 @@ import { supabase } from '../supabaseClient'; // Laraskan laluan jika fail supab
 export async function getUserProfile({ id, email }) {
     let query = supabase.from('profiles').select('*');
 
+    // Search: It checks id first, if no id is passed, it cleans the email and searches by email
     if (id) {
         query = query.eq('id', id);
     } else if (email) {
@@ -14,6 +15,7 @@ export async function getUserProfile({ id, email }) {
         return { data: null, error: new Error('ID atau email diperlukan') };
     }
 
+    // Function: returns one profile obj (or null if the user is brand new and doesnt have a row yet, without throw error)
     const { data, error } = await query.maybeSingle();
     return { data, error };
 }
@@ -62,3 +64,7 @@ export async function updateUserProfile(userData) {
 
     return { data, error };
 }
+
+// Summary:
+// profileService.js acts as the bridge between the React app and the profiles table in Supabase using two async functions: getUserProfile (read) and updateUserProfile (create/update).
+// Every time updateUserProfile runs, it refreshes last_active_at to the current timestamp and resets inactivity_notified to false so the n8n re-engagement cycle can trigger again in the future.

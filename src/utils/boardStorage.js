@@ -1,5 +1,7 @@
 import { supabase } from '../supabaseClient';
 
+// Jana tajuk secara auto (max 48 char), if takde,letak default sesi pembelajaran baharu
+// Relation dengan n8n: disimpan dalam title, ditarik sql sebagai last_topic
 export const generateConciseBoardTitle = ({ topic, fileName, url }) => {
     if (topic && topic.trim()) {
         const clean = topic.trim().replace(/\s+/g, ' ');
@@ -105,6 +107,8 @@ export const restoreBoardSnapshotToEditor = (editorInstance, snapshotJson) => {
     return false;
 };
 
+// Dari table lesson_boards based on user email, susun paling latest kat atas
+// Relation dengan n8n: susunan desc sama logik
 export const fetchUserLessonBoards = async (userEmail) => {
     const cleanEmail = (userEmail || '').toLowerCase().trim();
     if (!cleanEmail) return [];
@@ -122,6 +126,8 @@ export const fetchUserLessonBoards = async (userEmail) => {
     return Array.isArray(data) ? data : [];
 };
 
+// Memuatkan data penuh bagi satu sesi pelajaran termasuk lajur chat_history dan board_snapshot
+// Relation dengan n8n, lajur chat_history yang ditarik sql oleh n8n sebagai lesson_context supaya gemini dapat hurai topik pendek seperti KG KM menjadi ayat penuh
 export const fetchFullLessonBoardById = async (boardId) => {
     if (!boardId) return null;
 
@@ -137,3 +143,5 @@ export const fetchFullLessonBoardById = async (boardId) => {
     }
     return data;
 };
+
+// Summary: boardStorage.js menguruskan penyimpanan dan pengambilan rekod lesson_boards daaripada Supabase, especially to create title (last_topic) dan susun sesi mengikut updated_at terkini bersama chat_history (lesson_context) yang digunakan oleh n8n
