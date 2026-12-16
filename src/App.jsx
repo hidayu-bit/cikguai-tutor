@@ -2076,10 +2076,24 @@ export default function App() {
             ? ` | Pilihan MCQ: ${aiData.mcq_options.join(' | ')}`
             : '';
 
+        const fullSpokenParts = [
+          aiData.tutor_speech,
+          aiData.formula_or_rule,
+          aiData.example_text,
+          aiData.meaning_or_takeaway,
+          aiData.follow_up_question,
+        ]
+          .map((s) => (s || '').trim())
+          .filter(Boolean);
+
+        const uniqueSpokenText = fullSpokenParts.filter(
+          (part, idx, arr) => !arr.some((other, oIdx) => oIdx !== idx && other.includes(part))
+        ).join(' ');
+
         const initialHistory = [
           {
             sender: 'tutor',
-            text: `[Sudah ditulis di papan: ${aiData.example_text}${firstMcq} | ${aiData.meaning_or_takeaway}] ${aiData.tutor_speech} ${aiData.follow_up_question || ''}`,
+            text: `[Sudah ditulis di papan: ${aiData.example_text}${firstMcq} | ${aiData.meaning_or_takeaway}] ${uniqueSpokenText}`,
           },
         ];
         setChatHistory(initialHistory);
@@ -2202,11 +2216,25 @@ export default function App() {
           ? ` | Pilihan MCQ: ${aiData.mcq_options.join(' | ')}`
           : '';
 
+      const fullReplyParts = [
+        aiData.tutor_speech,
+        aiData.formula_or_rule,
+        aiData.example_text,
+        aiData.meaning_or_takeaway,
+        aiData.follow_up_question,
+      ]
+        .map((s) => (s || '').trim())
+        .filter(Boolean);
+
+      const uniqueReplyText = fullReplyParts.filter(
+        (part, idx, arr) => !arr.some((other, oIdx) => oIdx !== idx && other.includes(part))
+      ).join(' ');
+
       const nextHistory = [
         ...updatedHistory,
         {
           sender: 'tutor',
-          text: `[Sudah ditulis di papan: ${aiData.example_text}${nextMcq} | ${aiData.meaning_or_takeaway}] ${aiData.tutor_speech} ${aiData.follow_up_question || ''}`,
+          text: `[Sudah ditulis di papan: ${aiData.example_text}${nextMcq} | ${aiData.meaning_or_takeaway}] ${uniqueReplyText}`,
         },
       ];
       setChatHistory(nextHistory);
