@@ -77,13 +77,21 @@ export default function AdminDashboard({ onLogout }) {
             ? adminFeedbackList
             : adminFeedbackList.filter((item) => Number(item.rating) === Number(adminStarFilter));
 
+    const kpiCardStyle = {
+        background: 'linear-gradient(135deg, #F5F2FF 0%, #EDE7FF 100%)',
+        border: '1px solid #DDD4F8',
+        borderRadius: '10px',
+        padding: '1.25rem 1.5rem',
+        boxShadow: '0 1px 3px rgba(134, 103, 205, 0.06)',
+    };
+
     return (
         <div
             style={{
                 minHeight: '100vh',
                 display: 'flex',
                 flexDirection: 'column',
-                background: 'linear-gradient(135deg, #E8EEFC 0%, #F1EBFA 52%, #FCEBF3 100%)',
+                background: 'linear-gradient(135deg, #F3F5FE 0%, #F7F4FD 55%, #FDF4F9 100%)',
                 color: '#1E293B',
                 fontFamily: 'inherit',
             }}
@@ -91,10 +99,10 @@ export default function AdminDashboard({ onLogout }) {
             {/* Crisp White Top Navigation Bar */}
             <div
                 style={{
-                    background: 'rgba(255, 255, 255, 0.92)',
+                    background: 'rgba(255, 255, 255, 0.94)',
                     backdropFilter: 'blur(8px)',
-                    borderBottom: '1px solid #E2E6F3',
-                    padding: '1.15rem 2.5rem',
+                    borderBottom: '1px solid #E2E8F0',
+                    padding: '1.05rem 2.5rem',
                 }}
             >
                 <div
@@ -126,20 +134,20 @@ export default function AdminDashboard({ onLogout }) {
                             </span>
                             <span
                                 style={{
-                                    background: '#EEF2FC',
-                                    color: '#5A7CE2',
-                                    border: '1px solid #D5E0FA',
+                                    background: '#EEF2FF',
+                                    color: '#4F46E5',
+                                    border: '1px solid #C7D2FE',
                                     fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    letterSpacing: '0.02em',
-                                    padding: '3px 9px',
+                                    fontWeight: 600,
+                                    letterSpacing: '0.01em',
+                                    padding: '2px 9px',
                                     borderRadius: '6px',
                                 }}
                             >
                                 Admin Portal
                             </span>
                         </div>
-                        <p style={{ margin: '0.25rem 0 0 0', color: '#475569', fontSize: '0.88rem' }}>
+                        <p style={{ margin: '0.2rem 0 0 0', color: '#64748B', fontSize: '0.85rem' }}>
                             Student Star Ratings & Feedback Log
                         </p>
                     </div>
@@ -152,8 +160,8 @@ export default function AdminDashboard({ onLogout }) {
                                 background: '#FFFFFF',
                                 border: '1px solid #CBD5E1',
                                 borderRadius: '8px',
-                                padding: '0.5rem 1rem',
-                                fontSize: '0.84rem',
+                                padding: '0.45rem 0.95rem',
+                                fontSize: '0.82rem',
                                 fontWeight: 600,
                                 color: '#1E293B',
                                 cursor: 'pointer',
@@ -168,9 +176,9 @@ export default function AdminDashboard({ onLogout }) {
                                 background: '#FFF5F7',
                                 border: '1px solid #F5C2D1',
                                 borderRadius: '8px',
-                                padding: '0.5rem 1rem',
-                                fontSize: '0.84rem',
-                                fontWeight: 700,
+                                padding: '0.45rem 0.95rem',
+                                fontSize: '0.82rem',
+                                fontWeight: 600,
                                 color: '#BE3455',
                                 cursor: 'pointer',
                             }}
@@ -191,62 +199,49 @@ export default function AdminDashboard({ onLogout }) {
                     width: '100%',
                     boxSizing: 'border-box',
                     margin: '0 auto',
-                    padding: '1.65rem 2.5rem 2.25rem',
+                    padding: '1.5rem 2.5rem 2.25rem',
                 }}
             >
-                {/* Cobalt Hero Metric Strip (4 Balanced Columns) */}
+                {/* 4 Soft Lavender KPI Cards */}
                 <div
                     style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                        background: '#8667cdd4',
-                        borderRadius: '14px',
+                        gap: '1.1rem',
                         marginBottom: '1.5rem',
-                        overflow: 'hidden',
-                        boxShadow: '0 4px 16px rgba(36, 84, 184, 0.14)',
                     }}
                 >
-                    <div
-                        style={{
-                            padding: '1.35rem 1.65rem',
-                            borderRight: '1px solid rgba(255, 255, 255, 0.16)',
-                        }}
-                    >
-                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#DBEAFE' }}>
+                    <div style={kpiCardStyle}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>
                             Average Rating
                         </div>
                         <div
                             style={{
                                 display: 'flex',
                                 alignItems: 'baseline',
-                                gap: '7px',
-                                marginTop: '0.35rem',
+                                gap: '6px',
+                                marginTop: '0.4rem',
                                 fontVariantNumeric: 'tabular-nums',
                             }}
                         >
-                            <span style={{ fontSize: '2.15rem', fontWeight: 800, color: '#FFFFFF' }}>
+                            <span style={{ fontSize: '1.9rem', fontWeight: 700, color: '#0F172A' }}>
                                 {avgRating}
                             </span>
-                            <span style={{ fontSize: '1.25rem', color: '#FACC15' }}>★</span>
-                            <span style={{ fontSize: '0.84rem', color: '#BFDBFE' }}>/ 5.0</span>
+                            <span style={{ fontSize: '1.15rem', color: '#F59E0B' }}>★</span>
+                            <span style={{ fontSize: '0.82rem', color: '#64748B' }}>/ 5.0</span>
                         </div>
                     </div>
 
-                    <div
-                        style={{
-                            padding: '1.35rem 1.65rem',
-                            borderRight: '1px solid rgba(255, 255, 255, 0.16)',
-                        }}
-                    >
-                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#DBEAFE' }}>
+                    <div style={kpiCardStyle}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>
                             Total Student Reviews
                         </div>
                         <div
                             style={{
-                                fontSize: '2.15rem',
-                                fontWeight: 800,
-                                color: '#FFFFFF',
-                                marginTop: '0.35rem',
+                                fontSize: '1.9rem',
+                                fontWeight: 700,
+                                color: '#0F172A',
+                                marginTop: '0.4rem',
                                 fontVariantNumeric: 'tabular-nums',
                             }}
                         >
@@ -254,13 +249,8 @@ export default function AdminDashboard({ onLogout }) {
                         </div>
                     </div>
 
-                    <div
-                        style={{
-                            padding: '1.35rem 1.65rem',
-                            borderRight: '1px solid rgba(255, 255, 255, 0.16)',
-                        }}
-                    >
-                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#DBEAFE' }}>
+                    <div style={kpiCardStyle}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>
                             Positive Satisfaction (4–5 ★)
                         </div>
                         <div
@@ -268,28 +258,28 @@ export default function AdminDashboard({ onLogout }) {
                                 display: 'flex',
                                 alignItems: 'baseline',
                                 gap: '8px',
-                                marginTop: '0.35rem',
+                                marginTop: '0.4rem',
                                 fontVariantNumeric: 'tabular-nums',
                             }}
                         >
-                            <span style={{ fontSize: '2.15rem', fontWeight: 800, color: '#FFFFFF' }}>
+                            <span style={{ fontSize: '1.9rem', fontWeight: 700, color: '#0F172A' }}>
                                 {positiveRate}%
                             </span>
-                            <span style={{ fontSize: '0.82rem', color: '#BFDBFE' }}>
+                            <span style={{ fontSize: '0.8rem', color: '#64748B' }}>
                                 ({fiveStarCount} five-star)
                             </span>
                         </div>
                     </div>
 
-                    <div style={{ padding: '1.35rem 1.65rem' }}>
-                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#DBEAFE' }}>
+                    <div style={kpiCardStyle}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>
                             Latest Review Submitted
                         </div>
                         <div
                             style={{
-                                fontSize: '1.65rem',
-                                fontWeight: 800,
-                                color: '#FFFFFF',
+                                fontSize: '1.55rem',
+                                fontWeight: 700,
+                                color: '#0F172A',
                                 marginTop: '0.55rem',
                                 fontVariantNumeric: 'tabular-nums',
                             }}
@@ -304,191 +294,131 @@ export default function AdminDashboard({ onLogout }) {
                     style={{
                         flex: 1,
                         display: 'grid',
-                        gridTemplateColumns: 'minmax(280px, 340px) 1fr',
-                        gap: '1.5rem',
-                        alignItems: 'stretch',
+                        gridTemplateColumns: 'minmax(270px, 320px) 1fr',
+                        gap: '1.25rem',
+                        alignItems: 'start',
                     }}
                 >
-                    {/* Left Column: Rating Breakdown & Filter Card */}
+                    {/* Left Column: Clean Rating Breakdown Card */}
                     <div
                         style={{
                             background: '#FFFFFF',
-                            borderRadius: '14px',
-                            border: '1px solid #DCE2F2',
-                            boxShadow: '0 2px 10px rgba(90, 124, 226, 0.05)',
-                            padding: '1.45rem',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                            gap: '1.5rem',
+                            borderRadius: '10px',
+                            border: '1px solid #E2E8F0',
+                            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.03)',
+                            padding: '1.35rem',
                         }}
                     >
-                        <div>
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    marginBottom: '1.1rem',
-                                }}
-                            >
-                                <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#0F172A' }}>
-                                    Rating Breakdown
-                                </h3>
-                                {adminStarFilter !== 'all' && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setAdminStarFilter('all')}
-                                        style={{
-                                            background: 'transparent',
-                                            border: 'none',
-                                            color: '#8667cdd4',
-                                            fontSize: '0.78rem',
-                                            fontWeight: 700,
-                                            cursor: 'pointer',
-                                            padding: 0,
-                                        }}
-                                    >
-                                        Reset filter
-                                    </button>
-                                )}
-                            </div>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                                {ratingCounts.map(({ star, count, pct }) => {
-                                    const isSelected = Number(adminStarFilter) === star;
-                                    return (
-                                        <button
-                                            key={star}
-                                            type="button"
-                                            onClick={() =>
-                                                setAdminStarFilter(isSelected ? 'all' : star)
-                                            }
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '10px',
-                                                width: '100%',
-                                                background: isSelected ? '#EEF2FC' : 'transparent',
-                                                border: isSelected
-                                                    ? '1px solid #93B0F5'
-                                                    : '1px solid transparent',
-                                                borderRadius: '8px',
-                                                padding: '6px 8px',
-                                                cursor: 'pointer',
-                                                textAlign: 'left',
-                                            }}
-                                        >
-                                            <span
-                                                style={{
-                                                    width: '36px',
-                                                    fontSize: '0.84rem',
-                                                    fontWeight: 700,
-                                                    color: '#1E293B',
-                                                    fontVariantNumeric: 'tabular-nums',
-                                                }}
-                                            >
-                                                {star} <span style={{ color: '#F4B41A' }}>★</span>
-                                            </span>
-                                            <div
-                                                style={{
-                                                    flex: 1,
-                                                    height: '9px',
-                                                    background: '#EEF1F8',
-                                                    borderRadius: '999px',
-                                                    overflow: 'hidden',
-                                                }}
-                                            >
-                                                <div
-                                                    style={{
-                                                        width: `${pct}%`,
-                                                        height: '100%',
-                                                        background: '#8667cdd4',
-                                                        borderRadius: '999px',
-                                                        transition: 'width 0.3s ease',
-                                                    }}
-                                                />
-                                            </div>
-                                            <span
-                                                style={{
-                                                    width: '62px',
-                                                    textAlign: 'right',
-                                                    fontSize: '0.78rem',
-                                                    fontWeight: 600,
-                                                    color: '#64748B',
-                                                    fontVariantNumeric: 'tabular-nums',
-                                                    whiteSpace: 'nowrap',
-                                                }}
-                                            >
-                                                {count} ({pct}%)
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            {/* Quick Filter Pills */}
-                            <div style={{ marginTop: '1.4rem', paddingTop: '1.2rem', borderTop: '1px solid #EEF1F8' }}>
-                                <div
-                                    style={{
-                                        fontSize: '0.78rem',
-                                        fontWeight: 700,
-                                        color: '#64748B',
-                                        marginBottom: '0.65rem',
-                                    }}
-                                >
-                                    Quick Filter
-                                </div>
-                                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                    {['all', 5, 4, 3, 2, 1].map((filterVal) => {
-                                        const active = adminStarFilter === filterVal;
-                                        return (
-                                            <button
-                                                key={filterVal}
-                                                type="button"
-                                                onClick={() => setAdminStarFilter(filterVal)}
-                                                style={{
-                                                    background: active ? '#8667cdd4' : '#F8FAFC',
-                                                    color: active ? '#FFFFFF' : '#8667cdd4',
-                                                    border: active ? '1px solid #8667cdd4' : '1px solid #CBD7F5',
-                                                    borderRadius: '8px',
-                                                    padding: '0.4rem 0.85rem',
-                                                    fontSize: '0.8rem',
-                                                    fontWeight: 700,
-                                                    cursor: 'pointer',
-                                                    fontVariantNumeric: 'tabular-nums',
-                                                }}
-                                            >
-                                                {filterVal === 'all' ? `All (${totalReviews})` : `${filterVal} ★`}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </div>
-
                         <div
                             style={{
-                                background: '#F8FAFC',
-                                border: '1px solid #E2E8F0',
-                                borderRadius: '10px',
-                                padding: '0.9rem 1rem',
-                                fontSize: '0.78rem',
-                                color: '#64748B',
-                                lineHeight: 1.5,
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                marginBottom: '1rem',
                             }}
                         >
-                            💡 Click any star row above to filter student comments by rating.
+                            <h3 style={{ margin: 0, fontSize: '0.94rem', fontWeight: 700, color: '#0F172A' }}>
+                                Rating Breakdown
+                            </h3>
+                            {adminStarFilter !== 'all' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setAdminStarFilter('all')}
+                                    style={{
+                                        background: 'transparent',
+                                        border: 'none',
+                                        color: '#6366F1',
+                                        fontSize: '0.76rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        padding: 0,
+                                    }}
+                                >
+                                    Reset
+                                </button>
+                            )}
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                            {ratingCounts.map(({ star, count, pct }) => {
+                                const isSelected = Number(adminStarFilter) === star;
+                                return (
+                                    <button
+                                        key={star}
+                                        type="button"
+                                        onClick={() => setAdminStarFilter(isSelected ? 'all' : star)}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '10px',
+                                            width: '100%',
+                                            background: isSelected ? '#F5F3FF' : 'transparent',
+                                            border: isSelected
+                                                ? '1px solid #C4B5FD'
+                                                : '1px solid transparent',
+                                            borderRadius: '8px',
+                                            padding: '6px 8px',
+                                            cursor: 'pointer',
+                                            textAlign: 'left',
+                                            transition: 'background 0.15s ease',
+                                        }}
+                                    >
+                                        <span
+                                            style={{
+                                                width: '34px',
+                                                fontSize: '0.82rem',
+                                                fontWeight: 600,
+                                                color: '#1E293B',
+                                                fontVariantNumeric: 'tabular-nums',
+                                            }}
+                                        >
+                                            {star} <span style={{ color: '#F59E0B' }}>★</span>
+                                        </span>
+                                        <div
+                                            style={{
+                                                flex: 1,
+                                                height: '8px',
+                                                background: '#F1F5F9',
+                                                borderRadius: '999px',
+                                                overflow: 'hidden',
+                                            }}
+                                        >
+                                            <div
+                                                style={{
+                                                    width: `${pct}%`,
+                                                    height: '100%',
+                                                    background: '#7C5CFC',
+                                                    borderRadius: '999px',
+                                                    transition: 'width 0.3s ease',
+                                                }}
+                                            />
+                                        </div>
+                                        <span
+                                            style={{
+                                                width: '58px',
+                                                textAlign: 'right',
+                                                fontSize: '0.78rem',
+                                                fontWeight: 500,
+                                                color: '#64748B',
+                                                fontVariantNumeric: 'tabular-nums',
+                                                whiteSpace: 'nowrap',
+                                            }}
+                                        >
+                                            {count} ({pct}%)
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
 
-                    {/* Right Column: Full-Height Student Feedback Feed */}
+                    {/* Right Column: Student Feedback Feed with Inline Filter Tabs */}
                     <div
                         style={{
                             background: '#FFFFFF',
-                            borderRadius: '14px',
-                            border: '1px solid #DCE2F2',
-                            boxShadow: '0 2px 10px rgba(90, 124, 226, 0.05)',
+                            borderRadius: '10px',
+                            border: '1px solid #E2E8F0',
+                            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.03)',
                             display: 'flex',
                             flexDirection: 'column',
                             overflow: 'hidden',
@@ -497,31 +427,70 @@ export default function AdminDashboard({ onLogout }) {
                     >
                         <div
                             style={{
-                                padding: '1.1rem 1.5rem',
-                                borderBottom: '1px solid #EEF1F8',
+                                padding: '0.95rem 1.45rem',
+                                borderBottom: '1px solid #E2E8F0',
                                 display: 'flex',
                                 justifyContent: 'space-between',
                                 alignItems: 'center',
-                                background: '#FAFBFD',
+                                flexWrap: 'wrap',
+                                gap: '0.75rem',
+                                background: '#FFFFFF',
                             }}
                         >
-                            <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#0F172A' }}>
+                            <span style={{ fontSize: '0.94rem', fontWeight: 700, color: '#0F172A' }}>
                                 {adminStarFilter === 'all'
                                     ? 'All Student Feedback'
                                     : `${adminStarFilter}-Star Student Feedback`}
                             </span>
-                            <span
-                                style={{
-                                    fontSize: '0.78rem',
-                                    fontWeight: 700,
-                                    color: '#5A7CE2',
-                                    background: '#EEF2FC',
-                                    padding: '3px 10px',
-                                    borderRadius: '999px',
-                                }}
-                            >
-                                Showing {filteredFeedback.length} of {totalReviews}
-                            </span>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flexWrap: 'wrap' }}>
+                                <span
+                                    style={{
+                                        fontSize: '0.78rem',
+                                        fontWeight: 500,
+                                        color: '#64748B',
+                                    }}
+                                >
+                                    Showing {filteredFeedback.length} of {totalReviews}
+                                </span>
+
+                                {/* Clean Segmented Quick Filter Bar */}
+                                <div
+                                    style={{
+                                        display: 'inline-flex',
+                                        border: '1px solid #E2E8F0',
+                                        borderRadius: '8px',
+                                        overflow: 'hidden',
+                                        background: '#FFFFFF',
+                                    }}
+                                >
+                                    {['all', 5, 4, 3, 2, 1].map((filterVal, idx, arr) => {
+                                        const active = adminStarFilter === filterVal;
+                                        return (
+                                            <button
+                                                key={filterVal}
+                                                type="button"
+                                                onClick={() => setAdminStarFilter(filterVal)}
+                                                style={{
+                                                    background: active ? '#F3F0FF' : '#FFFFFF',
+                                                    color: active ? '#6D28D9' : '#475569',
+                                                    border: 'none',
+                                                    borderRight:
+                                                        idx !== arr.length - 1 ? '1px solid #E2E8F0' : 'none',
+                                                    padding: '0.35rem 0.7rem',
+                                                    fontSize: '0.78rem',
+                                                    fontWeight: active ? 600 : 500,
+                                                    cursor: 'pointer',
+                                                    fontVariantNumeric: 'tabular-nums',
+                                                    transition: 'background 0.15s ease',
+                                                }}
+                                            >
+                                                {filterVal === 'all' ? `All (${totalReviews})` : `${filterVal}★`}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
                         </div>
 
                         {adminFeedbackLoading ? (
@@ -537,7 +506,7 @@ export default function AdminDashboard({ onLogout }) {
                                     justifyContent: 'center',
                                     color: '#64748B',
                                     padding: '3rem 1.5rem',
-                                    fontSize: '0.9rem',
+                                    fontSize: '0.88rem',
                                 }}
                             >
                                 No feedback entries logged under this rating filter.
@@ -551,25 +520,25 @@ export default function AdminDashboard({ onLogout }) {
                                         <div
                                             key={fb.id}
                                             style={{
-                                                padding: '1.3rem 1.55rem',
+                                                padding: '1.2rem 1.45rem',
                                                 borderBottom:
                                                     idx !== filteredFeedback.length - 1
-                                                        ? '1px solid #EEF1F8'
+                                                        ? '1px solid #F1F5F9'
                                                         : 'none',
                                                 display: 'flex',
-                                                gap: '1rem',
+                                                gap: '0.95rem',
                                                 alignItems: 'flex-start',
                                             }}
                                         >
                                             {/* Student Animal Avatar */}
                                             <div
                                                 style={{
-                                                    width: '42px',
-                                                    height: '42px',
+                                                    width: '40px',
+                                                    height: '40px',
                                                     borderRadius: '50%',
                                                     border: `2px solid ${reviewerAnimal.border}`,
                                                     background: reviewerAnimal.bg,
-                                                    fontSize: '1.25rem',
+                                                    fontSize: '1.2rem',
                                                     display: 'flex',
                                                     alignItems: 'center',
                                                     justifyContent: 'center',
@@ -588,14 +557,14 @@ export default function AdminDashboard({ onLogout }) {
                                                         alignItems: 'center',
                                                         flexWrap: 'wrap',
                                                         gap: '0.5rem',
-                                                        marginBottom: '0.4rem',
+                                                        marginBottom: '0.35rem',
                                                     }}
                                                 >
                                                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                                                        <span style={{ fontWeight: 700, color: '#0F172A', fontSize: '0.95rem' }}>
+                                                        <span style={{ fontWeight: 600, color: '#0F172A', fontSize: '0.92rem' }}>
                                                             {fb.username || 'Student'}
                                                         </span>
-                                                        <span style={{ color: '#64748B', fontSize: '0.82rem' }}>
+                                                        <span style={{ color: '#64748B', fontSize: '0.8rem' }}>
                                                             {fb.user_email || 'No email'}
                                                         </span>
                                                         {tutorUsed && (
@@ -604,7 +573,7 @@ export default function AdminDashboard({ onLogout }) {
                                                                     background: '#F1F5F9',
                                                                     color: '#475569',
                                                                     fontSize: '0.72rem',
-                                                                    fontWeight: 600,
+                                                                    fontWeight: 500,
                                                                     padding: '2px 8px',
                                                                     borderRadius: '6px',
                                                                 }}
@@ -624,17 +593,17 @@ export default function AdminDashboard({ onLogout }) {
                                                     >
                                                         <span
                                                             style={{
-                                                                color: '#F4B41A',
-                                                                fontSize: '1rem',
+                                                                color: '#F59E0B',
+                                                                fontSize: '0.95rem',
                                                                 letterSpacing: '1.5px',
                                                             }}
                                                         >
                                                             {'★'.repeat(Number(fb.rating) || 0)}
-                                                            <span style={{ color: '#CBD5E1' }}>
+                                                            <span style={{ color: '#E2E8F0' }}>
                                                                 {'★'.repeat(Math.max(0, 5 - (Number(fb.rating) || 0)))}
                                                             </span>
                                                         </span>
-                                                        <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                                                        <span style={{ fontSize: '0.76rem', color: '#64748B' }}>
                                                             {fb.created_at
                                                                 ? new Date(fb.created_at).toLocaleDateString()
                                                                 : ''}
@@ -646,14 +615,14 @@ export default function AdminDashboard({ onLogout }) {
                                                     style={{
                                                         margin: 0,
                                                         color: '#334155',
-                                                        fontSize: '0.9rem',
+                                                        fontSize: '0.88rem',
                                                         lineHeight: 1.55,
                                                     }}
                                                 >
                                                     {fb.comment ? (
                                                         fb.comment
                                                     ) : (
-                                                        <span style={{ color: '#64748B', fontStyle: 'italic' }}>
+                                                        <span style={{ color: '#94A3B8', fontStyle: 'italic' }}>
                                                             No written comment provided.
                                                         </span>
                                                     )}

@@ -7,6 +7,12 @@ import { processUploadedStudyFile } from '../utils/fileProcessor';
 import SettingsModal from '../components/SettingsModal';
 import FeedbackModal from '../components/FeedbackModal';
 
+const MODE_ICONS = {
+    Topic: '📖',
+    'Exam Prep': '⚡',
+    Homework: '✏️',
+};
+
 export default function TopicSelectionPage({
     t,
     lang,
@@ -46,10 +52,13 @@ export default function TopicSelectionPage({
     onNewBoard,
 }) {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    const [showHistory, setShowHistory] = useState(false);
+    const [historyFilter, setHistoryFilter] = useState('All');
     const [showUrlInput, setShowUrlInput] = useState(false);
     const [showProfileMenu, setShowProfileMenu] = useState(false);
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
 
+    const isBM = lang === 'Bahasa Melayu';
     const studentAnimal = getStudentAnimalAvatar(userData?.email);
     const activeModeData = MODE_CONTENT[lang][learningMode];
     const activeSyllabus =
@@ -57,6 +66,24 @@ export default function TopicSelectionPage({
         curriculumKB['Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)'];
 
     const bmChips = Object.values(activeSyllabus.categories).flat().slice(0, 8);
+
+    const filteredBoards = recentBoards.filter((board) => {
+        if (historyFilter === 'All') return true;
+        const mode = typeof board === 'object' ? board.learning_mode || 'Topic' : 'Topic';
+        return mode === historyFilter;
+    });
+
+    const formatBoardDate = (isoString) => {
+        if (!isoString) return '';
+        try {
+            return new Date(isoString).toLocaleDateString(
+                isBM ? 'ms-MY' : 'en-GB',
+                { day: '2-digit', month: 'short' }
+            );
+        } catch {
+            return '';
+        }
+    };
 
     const handleStartTopic = async (e) => {
         e.preventDefault();
@@ -77,7 +104,7 @@ export default function TopicSelectionPage({
         let insertedBoard = null;
 
         if (cleanEmail) {
-            const { data, error } = await supabase
+            const { data, error: insertError } = await supabase
                 .from('lesson_boards')
                 .insert([
                     {
@@ -90,8 +117,8 @@ export default function TopicSelectionPage({
                 .select('id, title, learning_mode, updated_at')
                 .single();
 
-            if (error) {
-                console.error('Error saving board to Supabase:', error);
+            if (insertError) {
+                console.error('Error saving board to Supabase:', insertError);
             } else if (data) {
                 insertedBoard = data;
                 if (setCurrentBoardId) setCurrentBoardId(data.id);
@@ -119,7 +146,7 @@ export default function TopicSelectionPage({
     const handleRenameBoard = (boardObj, idx) => {
         const oldTitle = typeof boardObj === 'string' ? boardObj : boardObj.title;
         const newTitle = window.prompt(
-            lang === 'Bahasa Melayu' ? 'Tukar nama papan putih:' : 'Rename board:',
+            isBM ? 'Tukar nama papan putih:' : 'Rename board:',
             oldTitle
         );
         if (!newTitle || !newTitle.trim() || newTitle.trim() === oldTitle) return;
@@ -131,7 +158,12 @@ export default function TopicSelectionPage({
             const updated = prev.map((item, i) =>
                 i === idx
                     ? typeof item === 'string'
-                        ? { id: `local_${i}`, title: cleanNewTitle, learning_mode: 'Topic', updated_at: new Date().toISOString() }
+                        ? {
+                            id: `local_${i}`,
+                            title: cleanNewTitle,
+                            learning_mode: 'Topic',
+                            updated_at: new Date().toISOString(),
+                        }
                         : { ...item, title: cleanNewTitle }
                     : item
             );
@@ -144,8 +176,8 @@ export default function TopicSelectionPage({
                 .from('lesson_boards')
                 .update({ title: cleanNewTitle })
                 .eq('id', boardObj.id)
-                .then(({ error }) => {
-                    if (error) console.error('Error renaming board in Supabase:', error);
+                .then(({ error: updateError }) => {
+                    if (updateError) console.error('Error renaming board in Supabase:', updateError);
                 });
         }
     };
@@ -160,37 +192,31 @@ export default function TopicSelectionPage({
         });
 
         if (cleanEmail && boardObj?.id && !String(boardObj.id).startsWith('local_')) {
-            const { error } = await supabase
+            const { error: deleteError } = await supabase
                 .from('lesson_boards')
                 .delete()
                 .eq('id', boardObj.id);
 
-            if (error) {
-                console.error('Error deleting board from Supabase:', error);
+            if (deleteError) {
+                console.error('Error deleting board from Supabase:', deleteError);
             }
         }
     };
 
-    const formatBoardDate = (isoString) => {
-        if (!isoString) return '';
-        try {
-            return new Date(isoString).toLocaleDateString(
-                lang === 'Bahasa Melayu' ? 'ms-MY' : 'en-GB',
-                { day: '2-digit', month: 'short' }
-            );
-        } catch {
-            return '';
-        }
-    };
+    const handleOpenBoard = (board, boardTitle, closeSidebar = false) => {
+        if (closeSidebar) setIsSidebarOpen(false);
+        else setShowHistory(false);
 
-    const modeIcons = {
-        Topic: '📖',
-        'Exam Prep': '⚡',
-        Homework: '✏️',
+        if (onOpenSavedBoard && board?.id && !String(board.id).startsWith('local_')) {
+            onOpenSavedBoard(board);
+        } else {
+            setTopicInput(boardTitle);
+        }
     };
 
     return (
         <div className="topic-workspace-page">
+            {/* Sidebar */}
             {isSidebarOpen && (
                 <aside className="history-sidebar">
                     <div className="sidebar-top-row">
@@ -212,6 +238,7 @@ export default function TopicSelectionPage({
                         className="sidebar-nav-btn"
                         onClick={() => {
                             if (onNewBoard) onNewBoard();
+                            setShowHistory(false);
                             setIsSidebarOpen(false);
                         }}
                     >
@@ -220,8 +247,11 @@ export default function TopicSelectionPage({
 
                     <button
                         type="button"
-                        className="sidebar-nav-btn"
-                        onClick={() => alert(`${t.allHistory}: ${recentBoards.length}`)}
+                        className={`sidebar-nav-btn ${showHistory ? 'active' : ''}`}
+                        onClick={() => {
+                            setShowHistory(true);
+                            setIsSidebarOpen(false);
+                        }}
                     >
                         <span>🕒</span> {t.allHistory}
                     </button>
@@ -235,7 +265,8 @@ export default function TopicSelectionPage({
                         recentBoards.map((board, idx) => {
                             const boardTitle = typeof board === 'string' ? board : board.title;
                             const boardMode = typeof board === 'object' ? board.learning_mode : 'Topic';
-                            const boardDate = typeof board === 'object' ? formatBoardDate(board.updated_at) : '';
+                            const boardDate =
+                                typeof board === 'object' ? formatBoardDate(board.updated_at) : '';
 
                             return (
                                 <div
@@ -261,20 +292,14 @@ export default function TopicSelectionPage({
                                             textAlign: 'left',
                                         }}
                                         title={boardTitle}
-                                        onClick={() => {
-                                            setIsSidebarOpen(false);
-                                            if (onOpenSavedBoard && board?.id && !String(board.id).startsWith('local_')) {
-                                                onOpenSavedBoard(board);
-                                            } else {
-                                                setTopicInput(boardTitle);
-                                            }
-                                        }}
+                                        onClick={() => handleOpenBoard(board, boardTitle, true)}
                                     >
                                         <span style={{ fontWeight: 600, fontSize: '0.83rem', color: '#1E2433' }}>
                                             {boardTitle}
                                         </span>
                                         <span style={{ fontSize: '0.7rem', color: '#64748B' }}>
-                                            {boardMode || 'Topic'}{boardDate ? ` • ${boardDate}` : ''}
+                                            {boardMode || 'Topic'}
+                                            {boardDate ? ` • ${boardDate}` : ''}
                                         </span>
                                     </button>
                                     <button
@@ -289,7 +314,7 @@ export default function TopicSelectionPage({
                                             border: 'none',
                                             color: '#64748B',
                                             cursor: 'pointer',
-                                            padding: '0.35rem 0.35rem',
+                                            padding: '0.35rem',
                                             fontSize: '0.8rem',
                                             borderRadius: '6px',
                                         }}
@@ -322,42 +347,92 @@ export default function TopicSelectionPage({
                 </aside>
             )}
 
-            <header className="topic-topbar">
+            {/* Topbar */}
+            <header
+                className="topic-topbar"
+                style={{
+                    position: 'relative',
+                    zIndex: 10,
+                    background: 'transparent',
+                    borderBottom: 'none',
+                    boxShadow: 'none',
+                }}
+            >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <button
-                        type="button"
-                        className="hamburger-btn"
-                        onClick={() => setIsSidebarOpen(true)}
-                        title="Open boards & history"
-                    >
-                        ☰
-                    </button>
-                    <div className="brand-logo" style={{ marginBottom: 0 }}>
-                        CikguAI
-                    </div>
-                    <span
-                        title={
-                            t.learnHeading?.includes('Apa')
-                                ? `${stats.streak || 0} Hari Streak`
-                                : `${stats.streak || 0} Day Streak`
-                        }
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            background: (stats.streak || 0) > 0 ? '#FEF7E6' : '#F8F7F4',
-                            color: (stats.streak || 0) > 0 ? '#B45309' : '#64748B',
-                            border: `1px solid ${(stats.streak || 0) > 0 ? '#F4B41A' : '#E2E0D8'}`,
-                            borderRadius: '8px',
-                            padding: '3px 10px',
-                            fontSize: '0.82rem',
-                            fontWeight: 700,
-                            fontVariantNumeric: 'tabular-nums',
-                            cursor: 'default',
-                        }}
-                    >
-                        🔥 {stats.streak || 0}
-                    </span>
+                    {showHistory ? (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => setShowHistory(false)}
+                                title={isBM ? 'Kembali' : 'Back'}
+                                style={{
+                                    width: '34px',
+                                    height: '34px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #E2E8F0',
+                                    background: '#FFFFFF',
+                                    color: '#1E2433',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}
+                            >
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                >
+                                    <polyline points="15 18 9 12 15 6" />
+                                </svg>
+                            </button>
+                            <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#1E2433' }}>
+                                {isBM ? 'Sejarah Pelajaran' : 'Lesson Boards'}
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <button
+                                type="button"
+                                className="hamburger-btn"
+                                onClick={() => setIsSidebarOpen(true)}
+                                title="Open boards & history"
+                            >
+                                ☰
+                            </button>
+                            <div className="brand-logo" style={{ marginBottom: 0 }}>
+                                CikguAI
+                            </div>
+                            <span
+                                title={
+                                    t.learnHeading?.includes('Apa')
+                                        ? `${stats.streak || 0} Hari Streak`
+                                        : `${stats.streak || 0} Day Streak`
+                                }
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    background: (stats.streak || 0) > 0 ? '#FEF7E6' : '#F8F7F4',
+                                    color: (stats.streak || 0) > 0 ? '#B45309' : '#64748B',
+                                    border: `1px solid ${(stats.streak || 0) > 0 ? '#F4B41A' : '#E2E0D8'}`,
+                                    borderRadius: '8px',
+                                    padding: '3px 10px',
+                                    fontSize: '0.82rem',
+                                    fontWeight: 700,
+                                    fontVariantNumeric: 'tabular-nums',
+                                    cursor: 'default',
+                                }}
+                            >
+                                🔥 {stats.streak || 0}
+                            </span>
+                        </>
+                    )}
                 </div>
 
                 <div className="nav-actions">
@@ -371,6 +446,7 @@ export default function TopicSelectionPage({
                             ? `${userData.subscription_plan} ${t.planSuffix}`
                             : t.getPlan}
                     </button>
+
                     <button
                         type="button"
                         className="icon-btn"
@@ -378,12 +454,11 @@ export default function TopicSelectionPage({
                         title="Switch Language / Tukar Bahasa"
                         onClick={() =>
                             updateAndSave({
-                                preferred_language:
-                                    lang === 'Bahasa Melayu' ? 'English' : 'Bahasa Melayu',
+                                preferred_language: isBM ? 'English' : 'Bahasa Melayu',
                             })
                         }
                     >
-                        🌐 {lang === 'Bahasa Melayu' ? 'BM' : 'EN'}
+                        🌐 {isBM ? 'BM' : 'EN'}
                     </button>
 
                     <div style={{ position: 'relative', display: 'inline-block' }}>
@@ -503,11 +578,20 @@ export default function TopicSelectionPage({
                                     onMouseEnter={(e) => (e.currentTarget.style.background = '#F8F7F4')}
                                     onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                                 >
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <svg
+                                        width="16"
+                                        height="16"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    >
                                         <circle cx="12" cy="12" r="3" />
                                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
                                     </svg>
-                                    <span>{lang === 'Bahasa Melayu' ? 'Tetapan' : 'Settings'}</span>
+                                    <span>{isBM ? 'Tetapan' : 'Settings'}</span>
                                 </button>
 
                                 <button
@@ -534,12 +618,21 @@ export default function TopicSelectionPage({
                                     onMouseEnter={(e) => (e.currentTarget.style.background = '#F8F7F4')}
                                     onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                                 >
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <svg
+                                        width="16"
+                                        height="16"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    >
                                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                                         <line x1="9" y1="9" x2="15" y2="9" />
                                         <line x1="9" y1="13" x2="13" y2="13" />
                                     </svg>
-                                    <span>{lang === 'Bahasa Melayu' ? 'Hantar Maklum Balas' : 'Send Feedback'}</span>
+                                    <span>{isBM ? 'Hantar Maklum Balas' : 'Send Feedback'}</span>
                                 </button>
 
                                 <div style={{ height: '1px', background: '#EFECE6', margin: '2px 0' }} />
@@ -568,12 +661,21 @@ export default function TopicSelectionPage({
                                     onMouseEnter={(e) => (e.currentTarget.style.background = '#FFF5F7')}
                                     onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                                 >
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <svg
+                                        width="16"
+                                        height="16"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    >
                                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                                         <polyline points="16 17 21 12 16 7" />
                                         <line x1="21" y1="12" x2="9" y2="12" />
                                     </svg>
-                                    <span>{lang === 'Bahasa Melayu' ? 'Log Keluar' : 'Log out'}</span>
+                                    <span>{isBM ? 'Log Keluar' : 'Log out'}</span>
                                 </button>
                             </div>
                         )}
@@ -581,200 +683,552 @@ export default function TopicSelectionPage({
                 </div>
             </header>
 
-            <div className="topic-center-wrapper">
-                <h1 className="topic-heading">
-                    {t.learnHeading}{' '}
-                    <strong style={{ textTransform: 'capitalize' }}>
-                        {userData.username || 'Student'}?
-                    </strong>
-                </h1>
-                <div className="floating-mode-grid">
-                    {['Topic', 'Exam Prep', 'Homework'].map((mode) => (
-                        <button
-                            type="button"
-                            key={mode}
-                            className={`floating-mode-card ${learningMode === mode ? 'active' : ''}`}
-                            style={{ borderRadius: '10px' }}
-                            onClick={() => {
-                                setLearningMode(mode);
-                                setError('');
+            {/* Main Content: Lesson Boards History vs Topic Selection */}
+            {showHistory ? (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        paddingTop: '88px',
+                        paddingLeft: '2rem',
+                        paddingRight: '2rem',
+                        paddingBottom: '2rem',
+                        boxSizing: 'border-box',
+                        overflowY: 'auto',
+                        background:
+                            'linear-gradient(135deg, rgba(123, 147, 240, 0.22) 0%, rgba(180, 133, 214, 0.18) 55%, rgba(230, 130, 180, 0.22) 100%)',
+                        zIndex: 1,
+                    }}
+                >
+                    <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
+                        {/* Bar Filter (Segmented) */}
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                flexWrap: 'wrap',
+                                gap: '1rem',
+                                marginBottom: '1.25rem',
                             }}
                         >
-                            <span className="mode-card-icon">{modeIcons[mode]}</span>
-                            <span>{t.modes[mode]}</span>
-                        </button>
-                    ))}
-                </div>
+                            <div style={{ fontSize: '0.84rem', color: '#64748B', fontWeight: 500 }}>
+                                {isBM
+                                    ? `Menunjukkan ${filteredBoards.length} daripada ${recentBoards.length} papan`
+                                    : `Showing ${filteredBoards.length} of ${recentBoards.length} boards`}
+                            </div>
 
-                <form className="cikgu-prompt-card" style={{ borderRadius: '12px' }} onSubmit={handleStartTopic}>
-                    <textarea
-                        className="cikgu-textarea"
-                        placeholder={`${activeModeData.promptLabel}\n${activeModeData.placeholder}`}
-                        value={topicInput}
-                        onChange={(e) => setTopicInput(e.target.value)}
-                    />
-
-                    {showUrlInput && (
-                        <div style={{ marginBottom: '0.75rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                            <input
-                                type="url"
-                                className="input-field"
-                                style={{ fontSize: '0.88rem', padding: '0.6rem 0.85rem', flex: 1, borderRadius: '8px' }}
-                                placeholder={t.urlPlaceholder}
-                                value={attachedUrl}
-                                onChange={(e) => {
-                                    setAttachedUrl(e.target.value);
-                                    attachedUrlRef.current = e.target.value;
+                            <div
+                                style={{
+                                    display: 'inline-flex',
+                                    gap: '4px',
+                                    padding: '4px',
+                                    background: '#FFFFFF',
+                                    border: '1px solid #E2E8F0',
+                                    borderRadius: '10px',
+                                    flexWrap: 'wrap',
                                 }}
-                            />
-                            {attachedUrl && (
+                            >
+                                {['All', 'Topic', 'Exam Prep', 'Homework'].map((type) => {
+                                    const isActive = historyFilter === type;
+                                    return (
+                                        <button
+                                            key={type}
+                                            type="button"
+                                            onClick={() => setHistoryFilter(type)}
+                                            style={{
+                                                padding: '0.35rem 0.85rem',
+                                                borderRadius: '7px',
+                                                border: 'none',
+                                                background: isActive ? '#EEF2FF' : 'transparent',
+                                                color: isActive ? '#4F46E5' : '#64748B',
+                                                fontSize: '0.8rem',
+                                                fontWeight: isActive ? 600 : 500,
+                                                cursor: 'pointer',
+                                                transition: 'all 0.15s ease',
+                                            }}
+                                        >
+                                            {type}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Kad Jadual */}
+                        <div
+                            style={{
+                                background: '#FFFFFF',
+                                borderRadius: '12px',
+                                border: '1px solid #E2E8F0',
+                                boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
+                                overflowX: 'auto',
+                            }}
+                        >
+                            {filteredBoards.length === 0 ? (
+                                <p
+                                    style={{
+                                        textAlign: 'center',
+                                        padding: '3.5rem 1rem',
+                                        color: '#64748B',
+                                        margin: 0,
+                                        fontSize: '0.9rem',
+                                    }}
+                                >
+                                    {historyFilter === 'All'
+                                        ? t.noBoards
+                                        : isBM
+                                            ? `Tiada rekod untuk kategori "${historyFilter}".`
+                                            : `No lessons found for "${historyFilter}".`}
+                                </p>
+                            ) : (
+                                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                                    <thead>
+                                        <tr
+                                            style={{
+                                                borderBottom: '1px solid #E2E8F0',
+                                                background: '#F8FAFC',
+                                                color: '#64748B',
+                                                fontSize: '0.75rem',
+                                                textTransform: 'uppercase',
+                                                letterSpacing: '0.04em',
+                                            }}
+                                        >
+                                            <th style={{ padding: '0.85rem 1.25rem', fontWeight: 600 }}>
+                                                {isBM ? 'Pelajaran' : 'Lessons'}
+                                            </th>
+                                            <th style={{ padding: '0.85rem 1.25rem', fontWeight: 600, width: '150px' }}>
+                                                {isBM ? 'Jenis' : 'Type'}
+                                            </th>
+                                            <th style={{ padding: '0.85rem 1.25rem', fontWeight: 600, width: '120px' }}>
+                                                {isBM ? 'Tarikh' : 'Date'}
+                                            </th>
+                                            <th
+                                                style={{
+                                                    padding: '0.85rem 1.25rem',
+                                                    fontWeight: 600,
+                                                    width: '130px',
+                                                    textAlign: 'right',
+                                                }}
+                                            >
+                                                {isBM ? 'Tindakan' : 'Actions'}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filteredBoards.map((board) => {
+                                            const originalIdx = recentBoards.indexOf(board);
+                                            const boardTitle =
+                                                typeof board === 'string' ? board : board.title;
+                                            const boardMode =
+                                                typeof board === 'object'
+                                                    ? board.learning_mode || 'Topic'
+                                                    : 'Topic';
+                                            const boardDate =
+                                                typeof board === 'object'
+                                                    ? formatBoardDate(board.updated_at)
+                                                    : '-';
+
+                                            return (
+                                                <tr
+                                                    key={board?.id || originalIdx}
+                                                    style={{ borderBottom: '1px solid #F1F5F9' }}
+                                                >
+                                                    <td
+                                                        style={{
+                                                            padding: '0.95rem 1.25rem',
+                                                            fontWeight: 600,
+                                                            color: '#0F172A',
+                                                            fontSize: '0.92rem',
+                                                        }}
+                                                    >
+                                                        {boardTitle}
+                                                    </td>
+                                                    <td
+                                                        style={{
+                                                            padding: '0.95rem 1.25rem',
+                                                            color: '#475569',
+                                                            fontSize: '0.85rem',
+                                                            fontWeight: 500,
+                                                        }}
+                                                    >
+                                                        {boardMode}
+                                                    </td>
+                                                    <td
+                                                        style={{
+                                                            padding: '0.95rem 1.25rem',
+                                                            color: '#64748B',
+                                                            fontSize: '0.85rem',
+                                                            fontVariantNumeric: 'tabular-nums',
+                                                        }}
+                                                    >
+                                                        {boardDate || '-'}
+                                                    </td>
+                                                    <td
+                                                        style={{
+                                                            padding: '0.95rem 1.25rem',
+                                                            textAlign: 'right',
+                                                            whiteSpace: 'nowrap',
+                                                        }}
+                                                    >
+                                                        <div
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '4px',
+                                                            }}
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                title={isBM ? 'Lihat papan' : 'View board'}
+                                                                onClick={() => handleOpenBoard(board, boardTitle)}
+                                                                style={{
+                                                                    background: 'transparent',
+                                                                    border: 'none',
+                                                                    color: '#64748B',
+                                                                    cursor: 'pointer',
+                                                                    padding: '6px',
+                                                                    borderRadius: '6px',
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                }}
+                                                                onMouseEnter={(e) => {
+                                                                    e.currentTarget.style.color = '#0F172A';
+                                                                    e.currentTarget.style.background = '#F1F5F9';
+                                                                }}
+                                                                onMouseLeave={(e) => {
+                                                                    e.currentTarget.style.color = '#64748B';
+                                                                    e.currentTarget.style.background = 'transparent';
+                                                                }}
+                                                            >
+                                                                <svg
+                                                                    width="17"
+                                                                    height="17"
+                                                                    viewBox="0 0 24 24"
+                                                                    fill="none"
+                                                                    stroke="currentColor"
+                                                                    strokeWidth="1.8"
+                                                                    strokeLinecap="round"
+                                                                    strokeLinejoin="round"
+                                                                >
+                                                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                                                    <circle cx="12" cy="12" r="3" />
+                                                                </svg>
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                title={isBM ? 'Tukar nama' : 'Rename board'}
+                                                                onClick={() =>
+                                                                    handleRenameBoard(board, originalIdx)
+                                                                }
+                                                                style={{
+                                                                    background: 'transparent',
+                                                                    border: 'none',
+                                                                    color: '#64748B',
+                                                                    cursor: 'pointer',
+                                                                    padding: '6px',
+                                                                    borderRadius: '6px',
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                }}
+                                                                onMouseEnter={(e) => {
+                                                                    e.currentTarget.style.color = '#0F172A';
+                                                                    e.currentTarget.style.background = '#F1F5F9';
+                                                                }}
+                                                                onMouseLeave={(e) => {
+                                                                    e.currentTarget.style.color = '#64748B';
+                                                                    e.currentTarget.style.background = 'transparent';
+                                                                }}
+                                                            >
+                                                                <svg
+                                                                    width="16"
+                                                                    height="16"
+                                                                    viewBox="0 0 24 24"
+                                                                    fill="none"
+                                                                    stroke="currentColor"
+                                                                    strokeWidth="1.8"
+                                                                    strokeLinecap="round"
+                                                                    strokeLinejoin="round"
+                                                                >
+                                                                    <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                                                                </svg>
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                title={isBM ? 'Padam papan' : 'Delete board'}
+                                                                onClick={() =>
+                                                                    handleDeleteBoard(board, originalIdx)
+                                                                }
+                                                                style={{
+                                                                    background: 'transparent',
+                                                                    border: 'none',
+                                                                    color: '#64748B',
+                                                                    cursor: 'pointer',
+                                                                    padding: '6px',
+                                                                    borderRadius: '6px',
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                }}
+                                                                onMouseEnter={(e) => {
+                                                                    e.currentTarget.style.color = '#BE3455';
+                                                                    e.currentTarget.style.background = '#FFF5F7';
+                                                                }}
+                                                                onMouseLeave={(e) => {
+                                                                    e.currentTarget.style.color = '#64748B';
+                                                                    e.currentTarget.style.background = 'transparent';
+                                                                }}
+                                                            >
+                                                                <svg
+                                                                    width="16"
+                                                                    height="16"
+                                                                    viewBox="0 0 24 24"
+                                                                    fill="none"
+                                                                    stroke="currentColor"
+                                                                    strokeWidth="1.8"
+                                                                    strokeLinecap="round"
+                                                                    strokeLinejoin="round"
+                                                                >
+                                                                    <polyline points="3 6 5 6 21 6" />
+                                                                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                                                    <path d="M10 11v6" />
+                                                                    <path d="M14 11v6" />
+                                                                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                                                                </svg>
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            ) : (
+                <div className="topic-center-wrapper">
+                    <h1 className="topic-heading">
+                        {t.learnHeading}{' '}
+                        <strong style={{ textTransform: 'capitalize' }}>
+                            {userData.username || 'Student'}?
+                        </strong>
+                    </h1>
+
+                    <div className="floating-mode-grid">
+                        {['Topic', 'Exam Prep', 'Homework'].map((mode) => (
+                            <button
+                                type="button"
+                                key={mode}
+                                className={`floating-mode-card ${learningMode === mode ? 'active' : ''}`}
+                                style={{ borderRadius: '10px' }}
+                                onClick={() => {
+                                    setLearningMode(mode);
+                                    setError('');
+                                }}
+                            >
+                                <span className="mode-card-icon">{MODE_ICONS[mode]}</span>
+                                <span>{t.modes[mode]}</span>
+                            </button>
+                        ))}
+                    </div>
+
+                    <form
+                        className="cikgu-prompt-card"
+                        style={{ borderRadius: '12px' }}
+                        onSubmit={handleStartTopic}
+                    >
+                        <textarea
+                            className="cikgu-textarea"
+                            placeholder={`${activeModeData.promptLabel}\n${activeModeData.placeholder}`}
+                            value={topicInput}
+                            onChange={(e) => setTopicInput(e.target.value)}
+                        />
+
+                        {showUrlInput && (
+                            <div
+                                style={{
+                                    marginBottom: '0.75rem',
+                                    display: 'flex',
+                                    gap: '0.5rem',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                <input
+                                    type="url"
+                                    className="input-field"
+                                    style={{
+                                        fontSize: '0.88rem',
+                                        padding: '0.6rem 0.85rem',
+                                        flex: 1,
+                                        borderRadius: '8px',
+                                    }}
+                                    placeholder={t.urlPlaceholder}
+                                    value={attachedUrl}
+                                    onChange={(e) => {
+                                        setAttachedUrl(e.target.value);
+                                        attachedUrlRef.current = e.target.value;
+                                    }}
+                                />
+                                {attachedUrl && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setAttachedUrl('');
+                                            attachedUrlRef.current = '';
+                                        }}
+                                        style={{
+                                            background: 'none',
+                                            border: 'none',
+                                            color: '#BE3455',
+                                            cursor: 'pointer',
+                                            fontWeight: 700,
+                                        }}
+                                    >
+                                        ✕
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
+                        {attachedFileName && (
+                            <div
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    background: '#EEF2FC',
+                                    border: '1px solid #D5E0FA',
+                                    color: '#5A7CE2',
+                                    borderRadius: '8px',
+                                    padding: '4px 10px',
+                                    fontSize: '0.8rem',
+                                    fontWeight: 600,
+                                    marginTop: '8px',
+                                    maxWidth: '100%',
+                                }}
+                            >
+                                <span>📎</span>
+                                <span
+                                    style={{
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        whiteSpace: 'nowrap',
+                                        maxWidth: '240px',
+                                    }}
+                                >
+                                    {attachedFileName}
+                                </span>
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        setAttachedUrl('');
-                                        attachedUrlRef.current = '';
+                                        setAttachedFileName('');
+                                        setAttachedFileData(null);
+                                        if (attachedFileRef) attachedFileRef.current = null;
                                     }}
+                                    title="Remove file"
                                     style={{
-                                        background: 'none',
+                                        background: 'transparent',
                                         border: 'none',
-                                        color: '#BE3455',
-                                        cursor: 'pointer',
+                                        color: '#5A7CE2',
                                         fontWeight: 700,
+                                        cursor: 'pointer',
+                                        padding: '0 2px',
+                                        fontSize: '0.85rem',
                                     }}
                                 >
                                     ✕
                                 </button>
-                            )}
-                        </div>
-                    )}
+                            </div>
+                        )}
 
-                    {attachedFileName && (
-                        <div
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                background: '#EEF2FC',
-                                border: '1px solid #D5E0FA',
-                                color: '#5A7CE2',
-                                borderRadius: '8px',
-                                padding: '4px 10px',
-                                fontSize: '0.8rem',
-                                fontWeight: 600,
-                                marginTop: '8px',
-                                maxWidth: '100%',
-                            }}
-                        >
-                            <span>📎</span>
-                            <span
-                                style={{
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                    maxWidth: '240px',
-                                }}
+                        {error && (
+                            <p
+                                className="error-text"
+                                style={{ marginBottom: '0.65rem', fontSize: '0.82rem' }}
                             >
-                                {attachedFileName}
+                                {error}
+                            </p>
+                        )}
+
+                        <div className="cikgu-card-footer">
+                            <div className="box-left-actions">
+                                <label className="cikgu-attach-pill" style={{ borderRadius: '8px' }}>
+                                    {t.addFile}
+                                    <input
+                                        type="file"
+                                        accept="image/*,.pdf"
+                                        style={{ display: 'none' }}
+                                        onChange={async (e) => {
+                                            const file = e.target.files?.[0];
+                                            if (!file) return;
+                                            try {
+                                                setAttachedFileName(file.name);
+                                                const fileObj = await processUploadedStudyFile(file);
+                                                setAttachedFileData(fileObj);
+                                                attachedFileRef.current = fileObj;
+                                            } catch (err) {
+                                                console.error('Failed to process file:', err);
+                                                setError('Failed to read image file. Please try another file.');
+                                            }
+                                        }}
+                                    />
+                                </label>
+
+                                <button
+                                    type="button"
+                                    className="cikgu-attach-pill"
+                                    style={{ borderRadius: '8px' }}
+                                    onClick={() => setShowUrlInput(!showUrlInput)}
+                                >
+                                    {t.addUrl}
+                                </button>
+                            </div>
+
+                            <button
+                                type="submit"
+                                style={{ borderRadius: '8px' }}
+                                className={`cikgu-start-btn ${topicInput.trim() || attachedFileName || attachedUrl.trim()
+                                    ? 'ready'
+                                    : ''
+                                    }`}
+                            >
+                                {t.startBtn}
+                            </button>
+                        </div>
+                    </form>
+
+                    <div className="subject-chips-wrap" style={{ width: '100%' }}>
+                        <div className="subject-chips-title">
+                            {t.quickSuggestions} -{' '}
+                            <span style={{ color: '#5A7CE2' }}>
+                                {isBM ? activeSyllabus.label_bm : activeSyllabus.label_en}
                             </span>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setAttachedFileName('');
-                                    setAttachedFileData(null);
-                                    if (attachedFileRef) attachedFileRef.current = null;
-                                }}
-                                title="Remove file"
-                                style={{
-                                    background: 'transparent',
-                                    border: 'none',
-                                    color: '#5A7CE2',
-                                    fontWeight: 700,
-                                    cursor: 'pointer',
-                                    padding: '0 2px',
-                                    fontSize: '0.85rem',
-                                }}
-                            >
-                                ✕
-                            </button>
                         </div>
-                    )}
-
-                    {error && (
-                        <p className="error-text" style={{ marginBottom: '0.65rem', fontSize: '0.82rem' }}>
-                            {error}
-                        </p>
-                    )}
-
-                    <div className="cikgu-card-footer">
-                        <div className="box-left-actions">
-                            <label className="cikgu-attach-pill" style={{ borderRadius: '8px' }}>
-                                {t.addFile}
-                                <input
-                                    type="file"
-                                    accept="image/*,.pdf"
-                                    style={{ display: 'none' }}
-                                    onChange={async (e) => {
-                                        const file = e.target.files?.[0];
-                                        if (!file) return;
-                                        try {
-                                            setAttachedFileName(file.name);
-                                            const fileObj = await processUploadedStudyFile(file);
-                                            setAttachedFileData(fileObj);
-                                            attachedFileRef.current = fileObj;
-                                        } catch (err) {
-                                            console.error('Failed to process file:', err);
-                                            setError('Failed to read image file. Please try another file.');
-                                        }
+                        <div className="subject-chips">
+                            {bmChips.map((chip) => (
+                                <button
+                                    type="button"
+                                    key={chip}
+                                    className="subject-chip"
+                                    style={{ borderRadius: '8px' }}
+                                    onClick={() => {
+                                        setTopicInput(chip);
+                                        setError('');
                                     }}
-                                />
-                            </label>
-
-                            <button
-                                type="button"
-                                className="cikgu-attach-pill"
-                                style={{ borderRadius: '8px' }}
-                                onClick={() => setShowUrlInput(!showUrlInput)}
-                            >
-                                {t.addUrl}
-                            </button>
+                                >
+                                    {chip}
+                                </button>
+                            ))}
                         </div>
-
-                        <button
-                            type="submit"
-                            style={{ borderRadius: '8px' }}
-                            className={`cikgu-start-btn ${topicInput.trim() || attachedFileName || attachedUrl.trim() ? 'ready' : ''
-                                }`}
-                        >
-                            {t.startBtn}
-                        </button>
-                    </div>
-                </form>
-
-                <div className="subject-chips-wrap" style={{ width: '100%' }}>
-                    <div className="subject-chips-title">
-                        {t.quickSuggestions} -{' '}
-                        <span style={{ color: '#5A7CE2' }}>
-                            {lang === 'Bahasa Melayu' ? activeSyllabus.label_bm : activeSyllabus.label_en}
-                        </span>
-                    </div>
-                    <div className="subject-chips">
-                        {bmChips.map((chip) => (
-                            <button
-                                type="button"
-                                key={chip}
-                                className="subject-chip"
-                                style={{ borderRadius: '8px' }}
-                                onClick={() => {
-                                    setTopicInput(chip);
-                                    setError('');
-                                }}
-                            >
-                                {chip}
-                            </button>
-                        ))}
                     </div>
                 </div>
-            </div>
+            )}
 
             <SettingsModal
                 isOpen={isSettingsOpen}
@@ -794,12 +1248,15 @@ export default function TopicSelectionPage({
                 isOpen={showFeedbackModal}
                 onClose={() => setShowFeedbackModal(false)}
                 userData={userData}
-                isBM={lang === 'Bahasa Melayu'}
+                isBM={isBM}
             />
 
             {subscribedSuccessPlan && (
                 <div className="modal-backdrop" style={{ zIndex: 950 }}>
-                    <div className="modal-card" style={{ textAlign: 'center', maxWidth: '400px', borderRadius: '12px' }}>
+                    <div
+                        className="modal-card"
+                        style={{ textAlign: 'center', maxWidth: '400px', borderRadius: '12px' }}
+                    >
                         <div
                             style={{
                                 width: '56px',
@@ -818,13 +1275,13 @@ export default function TopicSelectionPage({
                             ✓
                         </div>
                         <div className="step-indicator" style={{ color: '#16A34A' }}>
-                            {lang === 'Bahasa Melayu' ? 'Langganan Berjaya' : 'Subscription Confirmed'}
+                            {isBM ? 'Langganan Berjaya' : 'Subscription Confirmed'}
                         </div>
                         <h2 style={{ marginBottom: '0.45rem' }}>
                             CikguAI {subscribedSuccessPlan} {t.planSuffix}
                         </h2>
                         <p style={{ color: '#64748B', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-                            {lang === 'Bahasa Melayu'
+                            {isBM
                                 ? 'Terima kasih! Pelan anda kini aktif dan semua ciri pembelajaran telah dibuka.'
                                 : 'Thank you! Your plan is now active and all unlimited lessons are unlocked.'}
                         </p>
@@ -834,7 +1291,7 @@ export default function TopicSelectionPage({
                             style={{ borderRadius: '8px' }}
                             onClick={() => setSubscribedSuccessPlan(null)}
                         >
-                            {lang === 'Bahasa Melayu' ? 'Mula Belajar' : 'Start Learning'}
+                            {isBM ? 'Mula Belajar' : 'Start Learning'}
                         </button>
                     </div>
                 </div>

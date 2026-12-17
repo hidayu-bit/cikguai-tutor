@@ -14,7 +14,7 @@ export default function SettingsModal({
         <div className="modal-backdrop">
             <form className="settings-modal" onSubmit={onSave}>
                 <div className="settings-header">
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 800 }}>{t.settingsTitle}</h2>
+                    <h2 style={{ fontSize: '1.2rem', fontWeight: 600 }}>{t.settingsTitle}</h2>
                     <button
                         type="button"
                         className="btn-secondary"

@@ -23,8 +23,51 @@ import {
 
 const STORAGE_KEY = 'cikguai_user';
 
+const STEP_TO_PATH = {
+  1: '/login',
+  2: '/onboarding/name',
+  3: '/onboarding/grade',
+  4: '/onboarding/language',
+  5: '/pricing',
+  6: '/topics',
+  7: '/tutors',
+  8: '/whiteboard',
+  99: '/admin',
+};
+
+const PATH_TO_STEP = Object.fromEntries(
+  Object.entries(STEP_TO_PATH).map(([s, path]) => [path, Number(s)])
+);
+
 export default function App() {
   const [step, setStep] = useState(1);
+
+  const navigateToStep = (nextStep, replace = false) => {
+    setStep(nextStep);
+    const path = STEP_TO_PATH[nextStep] || '/login';
+    if (window.location.pathname !== path) {
+      if (replace) {
+        window.history.replaceState({ step: nextStep }, '', path);
+      } else {
+        window.history.pushState({ step: nextStep }, '', path);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = (event) => {
+      if (event.state?.step) {
+        setStep(event.state.step);
+      } else {
+        const matchedStep = PATH_TO_STEP[window.location.pathname];
+        if (matchedStep) setStep(matchedStep);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const [error, setError] = useState('');
   const [subscribedSuccessPlan, setSubscribedSuccessPlan] = useState(null);
 
@@ -333,7 +376,7 @@ export default function App() {
     isRestoredSessionRef.current = true;
     setHasStartedWriting(false);
     setLessonIntroPhase('board');
-    setStep(8);
+    navigateToStep(8);
   };
 
   const prevSpeakingRef = useRef(null);
@@ -461,10 +504,14 @@ export default function App() {
       setUserData((prev) => ({ ...prev, ...parsed }));
       if (parsed.preferred_tutor) setSelectedTutor(parsed.preferred_tutor);
       if (parsed.subscription_plan) {
-        setStep(6);
+        navigateToStep(6, true);
       } else if (parsed.onboarding_complete) {
-        setStep(5);
+        navigateToStep(5, true);
+      } else {
+        navigateToStep(1, true);
       }
+    } else {
+      navigateToStep(1, true);
     }
   }, []);
 
@@ -473,7 +520,7 @@ export default function App() {
     setUserData(updated);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     setError('');
-    if (nextStep) setStep(nextStep);
+    if (nextStep) navigateToStep(nextStep);
 
     const cleanEmail = (updated.email || '').trim().toLowerCase();
     if (cleanEmail && cleanEmail.includes('@')) {
@@ -597,12 +644,12 @@ export default function App() {
       mic_on_default: false,
       preferred_tutor: 'Marcel',
     });
-    setStep(1);
+    navigateToStep(1, true);
   };
 
   // ==================== PAGE 99: ADMIN FEEDBACK DASHBOARD ====================
   if (step === 99) {
-    return <AdminDashboard onLogout={() => setStep(1)} />;
+    return <AdminDashboard onLogout={() => navigateToStep(1, true)} />;
   }
 
   // ==================== PAGE 1: LOGIN / SIGN UP ====================
@@ -622,7 +669,7 @@ export default function App() {
         }}
         onAuthSuccess={(profile) => {
           if (profile.isAdmin) {
-            setStep(99);
+            navigateToStep(99);
             return;
           }
           const formattedPlan = profile.plan_tier
@@ -657,7 +704,7 @@ export default function App() {
     return (
       <OnboardingPage
         step={step}
-        setStep={setStep}
+        setStep={navigateToStep}
         userData={userData}
         setUserData={setUserData}
         error={error}
@@ -675,7 +722,7 @@ export default function App() {
         t={t}
         lang={lang}
         userData={userData}
-        onBack={() => setStep(4)}
+        onBack={() => navigateToStep(4)}
         onSelectFreePlan={handleSelectFreePlan}
         onPlanPurchased={(selectedName) => {
           setSubscribedSuccessPlan(selectedName);
@@ -714,8 +761,9 @@ export default function App() {
           isRestoredSessionRef.current = false;
           pendingRestoreBoardRef.current = null;
           setHasStartedWriting(false);
-          setStep(7);
-        }} onChangePlan={() => setStep(5)}
+          navigateToStep(7);
+        }}
+        onChangePlan={() => navigateToStep(5)}
         onLogout={handleResetDemo}
         isSettingsOpen={isSettingsOpen}
         setIsSettingsOpen={setIsSettingsOpen}
@@ -743,14 +791,14 @@ export default function App() {
         selectedTutor={selectedTutor}
         setSelectedTutor={setSelectedTutor}
         updateAndSave={updateAndSave}
-        onBack={() => setStep(6)}
+        onBack={() => navigateToStep(6)}
         onContinue={() => {
           const isMidSession =
             chatHistory.length > 0 || Boolean(pendingRestoreBoardRef.current);
           setLessonIntroPhase(isMidSession ? 'board' : 'welcome');
           updateAndSave({ preferred_tutor: selectedTutor }, 8);
         }}
-        onChangePlan={() => setStep(5)}
+        onChangePlan={() => navigateToStep(5)}
         onLogout={handleResetDemo}
         isSettingsOpen={isSettingsOpen}
         setIsSettingsOpen={setIsSettingsOpen}
@@ -829,7 +877,7 @@ export default function App() {
         <title>CikguAI - ${lessonTopic || 'Nota Pembelajaran'}</title>
         <style>
           @page { size: A4; margin: 14mm; }
-          * {
+- {
             box-sizing: border-box;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -2001,7 +2049,7 @@ export default function App() {
           ? 'Had pembelajaran percuma 60 minit untuk hari ini telah tamat. Naik taraf ke Pelan yang lain untuk akses tanpa had, atau kembali esok!'
           : 'Your 60-minute free daily learning limit has been reached. Upgrade to other Plan for unlimited access, or come back tomorrow!'
       );
-      setStep(5);
+      navigateToStep(5);
       return;
     }
     isWritingRef.current = true;
@@ -2147,7 +2195,7 @@ export default function App() {
           ? 'Had pembelajran percuma 60 minit untuk hari ini telah tamat. Naik taraf ke Pelan lain untuk akses tanpa had, atau kembali esok!'
           : 'Your 60-minute free daily learning limit has been reached. Upgrade to other Plan for unlimited access, or come back tomorrow!'
       );
-      setStep(5);
+      navigateToStep(5);
       return;
     }
 
@@ -2559,13 +2607,13 @@ export default function App() {
       onBackToTopics={() => {
         if (window.currentTutorAudio) window.currentTutorAudio.pause();
         setSpeakingTutor(null);
-        setStep(6);
+        navigateToStep(6);
       }}
       showFeedbackModal={showFeedbackModal}
       setShowFeedbackModal={setShowFeedbackModal}
       isFreePlan={isFreePlan}
       remainingFreeSeconds={remainingFreeSeconds}
-      onUpgradePlan={() => setStep(5)}
+      onUpgradePlan={() => navigateToStep(5)}
       showDownloadMenu={showDownloadMenu}
       setShowDownloadMenu={setShowDownloadMenu}
       handleExportBoard={handleExportBoard}
@@ -2592,7 +2640,7 @@ export default function App() {
           }
         }
         setHasStartedWriting(false);
-        setStep(7);
+        navigateToStep(7);
       }}
       isFollowingTutor={isFollowingTutor}
       setIsFollowingTutor={setIsFollowingTutor}

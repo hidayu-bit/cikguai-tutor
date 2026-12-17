@@ -1783,8 +1783,8 @@ input:checked+.slider-round:before {
 }
 
 /* 2. Hidupkan semula garisan merah HANYA apabila shape geo tidak mempunyai warna latar (fill="none" pada lapisan pertama) */
-.cikguai-board-wrapper .tl-shape[data-shape-type="geo"] svg > g > path:only-child,
-.cikguai-board-wrapper .tl-shape[data-shape-type="geo"] svg > path:only-child {
+.cikguai-board-wrapper .tl-shape[data-shape-type="geo"] svg>g>path:only-child,
+.cikguai-board-wrapper .tl-shape[data-shape-type="geo"] svg>path:only-child {
   stroke: #ef4444 !important;
   stroke-width: 2.2px !important;
 }
@@ -1798,4 +1798,12 @@ input:checked+.slider-round:before {
 
 .cikguai-board-wrapper .tl-shape[data-shape-type="geo"] [fill*="light-blue"] {
   fill: #bae6fd !important;
+}
+
+/*Kecilkan dan nipiskan h4 dalam settingmodal*/
+.modal-card h4 {
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin-bottom: 0.15rem;
+  color: #1E2433
 }

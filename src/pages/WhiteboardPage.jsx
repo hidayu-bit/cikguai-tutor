@@ -699,27 +699,34 @@ export default function WhiteboardPage({
                 <div
                     style={{
                         position: 'fixed',
-                        bottom: '12px',
+                        bottom: '18px',
                         left: '50%',
                         transform: 'translateX(-50%)',
                         zIndex: 40,
-                        maxWidth: '540px',
-                        width: '85%',
+                        maxWidth: '620px',
+                        width: 'calc(100% - 480px',
+                        minWidth: '280px',
                         textAlign: 'center',
                         pointerEvents: 'none',
                     }}
                 >
                     <span
                         style={{
-                            display: 'inline-block',
-                            fontSize: '0.88rem',
-                            fontWeight: 700,
+                            display: '-webkit-box',
+                            WekitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            fontSize: '0.85rem',
+                            fontWeight: 600,
                             color: '#1E2433',
-                            background: '#FFFFFF',
-                            border: '1px solid #E2E0D8',
-                            boxShadow: '0 4px 16px rgba(30, 36, 51, 0.08)',
-                            padding: '0.55rem 1.15rem',
-                            borderRadius: '10px',
+                            background: 'rgba(255,255,255,0.88)',
+                            backdropFilter: 'blur(6px)',
+                            WebkitBackdropFilter: 'blur(6px)',
+                            border: '1px solid rgba(226,224,216,0.9)',
+                            boxShadow: '0 4px 14px rgba(30, 36, 51, 0.06)',
+                            padding: '0.45rem 1.1rem',
+                            borderRadius: '999px',
                             lineHeight: 1.4,
                         }}
                     >
