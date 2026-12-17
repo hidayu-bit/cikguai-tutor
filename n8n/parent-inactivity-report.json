@@ -1,0 +1,363 @@
+{
+    "name": "CikguAI - 3-Day Student Inactivity Detection",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "triggerAtHour": 18
+                        }
+                    ]
+                }
+            },
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.4,
+            "position": [
+                0,
+                0
+            ],
+            "id": "e38a6a70-e5fe-443b-b9dc-894ed11c7046",
+            "name": "Schedule Trigger"
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "SELECT \n  p.id,\n  p.username,\n  p.email,\n  p.parent_email,\n  p.grade_level,\n  p.preferred_language,\n  p.last_active_at,\n  p.inactivity_notified,\n  EXTRACT(DAY FROM (now() - p.last_active_at))::int AS days_inactive,\n  COALESCE(lb.title, 'Tatabahasa & Karangan Umum') AS last_topic,\n  COALESCE(LEFT(lb.chat_history->0->>'text', 350), '') AS lesson_context\nFROM public.profiles p\nLEFT JOIN LATERAL (\n  SELECT title, chat_history\n  FROM public.lesson_boards\n  WHERE user_email = p.email\n  ORDER BY created_at DESC\n  LIMIT 1\n) lb ON true\nWHERE p.last_active_at < now() - interval '3 days'\n  AND p.inactivity_notified = FALSE\n  AND p.parent_email IS NOT NULL\n  AND TRIM(p.parent_email) <> '';",
+                "options": {}
+            },
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.9,
+            "position": [
+                224,
+                0
+            ],
+            "id": "a20d78d4-1e69-4e81-bc09-e91cb96ac6c9",
+            "name": "Execute a SQL query",
+            "credentials": {
+                "postgres": {
+                    "id": "H6dltFECuguvp5X7",
+                    "name": "Postgres account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict",
+                        "version": 4
+                    },
+                    "conditions": [
+                        {
+                            "id": "b09e5471-9a6e-45b8-82b8-b8861e87fec1",
+                            "leftValue": "={{ $json.id }}",
+                            "rightValue": "",
+                            "operator": {
+                                "type": "string",
+                                "operation": "notEmpty",
+                                "singleValue": true
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2.4,
+            "position": [
+                448,
+                0
+            ],
+            "id": "f457b37a-7b95-4ac0-b632-7b7c68164c4c",
+            "name": "If"
+        },
+        {
+            "parameters": {},
+            "type": "n8n-nodes-base.noOp",
+            "typeVersion": 1,
+            "position": [
+                736,
+                96
+            ],
+            "id": "8562f032-ba12-47e5-800f-fb3a2492dae3",
+            "name": "No Operation, do nothing"
+        },
+        {
+            "parameters": {
+                "modelId": {
+                    "__rl": true,
+                    "value": "models/gemini-3.6-flash",
+                    "mode": "list",
+                    "cachedResultName": "Gemini 3.6 Flash"
+                },
+                "messages": {
+                    "values": [
+                        {
+                            "content": "=You are a warm, encouraging academic advisor at CikguAI writing a re-engagement email to a parent about their child's learning progress.\n\nWrite a short, friendly email to the parent strictly in the student's Preferred Language ({{ $json.preferred_language }}).\n\nRules:\n1. Language & Greeting: Write strictly in {{ $json.preferred_language }}. If it is \"Bahasa Melayu\", use polite, natural Malaysian Bahasa Melayu suitable for parents (start with \"Salam sejahtera Tuan/Puan,\" and sign off with \"Yang ikhlas,\\nPasukan CikguAI\"). If it is \"English\", use warm, clear English (start with \"Dear Parent/Guardian,\" and sign off with \"Warm regards,\\nThe CikguAI Team\").\n2. Topic Context: Mention the student's recent topic naturally. If the Board Title is an abbreviation like \"KG KM\", use the Lesson Opening Context to expand it accurately (e.g., \"Kata Ganda dan Kata Majmuk\"). If the Board Title is \"Tatabahasa & Karangan Umum\" or Lesson Opening Context is \"None\", refer to it generally as their recent Bahasa Melayu practice without sounding robotic.\n3. Tone & Length: Keep it encouraging, supportive, and under 120 words. Gently note that {{ $json.username }} has not logged in for {{ $json.days_inactive }} days and invite them to continue their lesson on CikguAI.\n4. Output Format: Return raw, valid JSON ONLY with two keys: \"subject\" and \"body\". Do NOT wrap the JSON in markdown code fences (no ```json or ```). Do NOT use markdown formatting (no **bold**, no *italics*, no # headers) inside the subject or body text. Use plain text and \\n\\n for paragraph breaks only.\n\nStudent Data:\n- Student Name: {{ $json.username }}\n- Grade Level: {{ $json.grade_level }}\n- Preferred Language: {{ $json.preferred_language }}\n- Days Inactive: {{ $json.days_inactive }}\n- Board Title (Last Topic): {{ $json.last_topic }}\n- Lesson Opening Context: {{ $json.lesson_context || 'None' }}"
+                        }
+                    ]
+                },
+                "jsonOutput": true,
+                "builtInTools": {},
+                "options": {}
+            },
+            "type": "@n8n/n8n-nodes-langchain.googleGemini",
+            "typeVersion": 1.2,
+            "position": [
+                672,
+                -96
+            ],
+            "id": "a09855b4-eb2d-47dd-97df-88f2e40de2e6",
+            "name": "Message a model",
+            "retryOnFail": true,
+            "waitBetweenTries": 3000,
+            "credentials": {
+                "googlePalmApi": {
+                    "id": "G450Pxvj4W3KdlHE",
+                    "name": "Google Gemini(PaLM) Api account"
+                }
+            },
+            "onError": "continueErrorOutput"
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "8d5ef45d-cc81-4946-8049-cd22fb36f81d",
+                            "name": "parsed",
+                            "value": "={{ JSON.parse($json.content.parts[0].text) }}",
+                            "type": "object"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.5,
+            "position": [
+                1024,
+                -176
+            ],
+            "id": "b33dc6cb-3daf-4a40-ba27-6cdff09338e2",
+            "name": "Edit Fields"
+        },
+        {
+            "parameters": {
+                "sendTo": "={{ $('If').item.json.parent_email }}",
+                "subject": "={{ $json.parsed.subject }}",
+                "emailType": "text",
+                "message": "={{ $json.parsed.body }}",
+                "options": {
+                    "appendAttribution": false
+                }
+            },
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2.2,
+            "position": [
+                1248,
+                -176
+            ],
+            "id": "4db6128f-c901-44d6-802f-a2a54dc3df3b",
+            "name": "Send a message",
+            "webhookId": "c75407fc-2069-4b46-a533-01b021495647",
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "mHgR4yhFEQd1sgIa",
+                    "name": "Gmail account"
+                }
+            },
+            "onError": "continueErrorOutput"
+        },
+        {
+            "parameters": {
+                "operation": "update",
+                "tableId": "profiles",
+                "filters": {
+                    "conditions": [
+                        {
+                            "keyName": "id",
+                            "condition": "eq",
+                            "keyValue": "={{ $('If').item.json.id }}"
+                        }
+                    ]
+                },
+                "fieldsUi": {
+                    "fieldValues": [
+                        {
+                            "fieldId": "inactivity_notified",
+                            "fieldValue": "true"
+                        }
+                    ]
+                }
+            },
+            "type": "n8n-nodes-base.supabase",
+            "typeVersion": 1,
+            "position": [
+                1472,
+                -224
+            ],
+            "id": "cc152320-b202-439e-9d73-9fba5d1d7390",
+            "name": "Update a row",
+            "credentials": {
+                "supabaseApi": {
+                    "id": "7n0JRpzIu9wgYTEn",
+                    "name": "Supabase account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "tableId": "error_logs",
+                "fieldsUi": {
+                    "fieldValues": [
+                        {
+                            "fieldId": "workflow_name",
+                            "fieldValue": "={{ $workflow.name }}"
+                        },
+                        {
+                            "fieldId": "failed_node",
+                            "fieldValue": "={{ $json.error?.node?.name || 'Send a message' }}"
+                        },
+                        {
+                            "fieldId": "student_id",
+                            "fieldValue": "={{ $('If').item.json.id }}"
+                        },
+                        {
+                            "fieldId": "error_message",
+                            "fieldValue": "={{ $json.error?.message || 'Gmail send failed' }}"
+                        }
+                    ]
+                }
+            },
+            "type": "n8n-nodes-base.supabase",
+            "typeVersion": 1,
+            "position": [
+                1472,
+                0
+            ],
+            "id": "7f22c700-2efd-431d-ac41-b40a7285f3a9",
+            "name": "Create a row",
+            "credentials": {
+                "supabaseApi": {
+                    "id": "7n0JRpzIu9wgYTEn",
+                    "name": "Supabase account"
+                }
+            }
+        }
+    ],
+    "pinData": {},
+    "connections": {
+        "Schedule Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Execute a SQL query",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Execute a SQL query": {
+            "main": [
+                [
+                    {
+                        "node": "If",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "If": {
+            "main": [
+                [
+                    {
+                        "node": "Message a model",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "No Operation, do nothing",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Message a model": {
+            "main": [
+                [
+                    {
+                        "node": "Edit Fields",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Create a row",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Edit Fields": {
+            "main": [
+                [
+                    {
+                        "node": "Send a message",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Send a message": {
+            "main": [
+                [
+                    {
+                        "node": "Update a row",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Create a row",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "active": false,
+    "settings": {
+        "executionOrder": "v1",
+        "binaryMode": "separate",
+        "timeSavedMode": "fixed",
+        "callerPolicy": "workflowsFromSameOwner",
+        "availableInMCP": false,
+        "saveDataErrorExecution": "all",
+        "saveDataSuccessExecution": "all",
+        "saveExecutionProgress": true,
+        "saveManualExecutions": true
+    },
+    "versionId": "e038a0c6-7da5-4066-b838-7ac3a41fec44",
+    "meta": {
+        "templateCredsSetupCompleted": true,
+        "instanceId": "43415e80643b14cd0eb3263b681103e07b0545056ecb80b3d83095ca4abfdf68"
+    },
+    "nodeGroups": [],
+    "id": "l1rfMgRqcBmRGGAO",
+    "tags": []
+}
