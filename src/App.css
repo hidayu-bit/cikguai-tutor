@@ -1807,3 +1807,35 @@ input:checked+.slider-round:before {
   margin-bottom: 0.15rem;
   color: #1E2433
 }
+
+@keyframes cikguai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Match color theme & transition button */
+:root {
+  --cikgu-primary: #5A7CE2;
+  --cikgu-primary-hover: #4A6AD0;
+  --cikgu-bg: #f8F7F4;
+  --cikgu-text: #1E293B;
+  --cikgu-muted: #64748B;
+}
+
+button {
+  transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+button:not(disabled):hover {
+  transform: translateY(-1px);
+}
+
+button:not(:disabled):active {
+  transform: translateY(0px) scale(0.98);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--cikgu-primary);
+  outline-offset: 2px;
+}

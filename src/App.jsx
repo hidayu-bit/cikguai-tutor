@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import './App.css';
+import LandingPage from "./pages/LandingPage";
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'; import './App.css';
 import { supabase } from './supabaseClient';
 import { toRichText, createShapeId, AssetRecordType } from 'tldraw';
 import 'tldraw/tldraw.css';
@@ -12,7 +12,7 @@ import PricingPage from './pages/PricingPage';
 import { getUserProfile, updateUserProfile } from './utils/profileService';
 import TopicSelectionPage from './pages/TopicSelectionPage';
 import TutorSelectionPage from './pages/TutorSelectionPage';
-import WhiteboardPage from './pages/WhiteboardPage';
+const WhiteboardPage = lazy(() => import('./pages/WhiteboardPage'));
 import {
   generateConciseBoardTitle,
   extractBoardSnapshotJson,
@@ -20,10 +20,12 @@ import {
   fetchUserLessonBoards,
   fetchFullLessonBoardById,
 } from './utils/boardStorage';
+import ErrorBoundary from './components/ErrorBoundary';
 
 const STORAGE_KEY = 'cikguai_user';
 
 const STEP_TO_PATH = {
+  0: '/',
   1: '/login',
   2: '/onboarding/name',
   3: '/onboarding/grade',
@@ -40,7 +42,7 @@ const PATH_TO_STEP = Object.fromEntries(
 );
 
 export default function App() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(0);
 
   const navigateToStep = (nextStep, replace = false) => {
     setStep(nextStep);
@@ -149,7 +151,6 @@ export default function App() {
   const pendingRestoreBoardRef = useRef(null);
   const isRestoredSessionRef = useRef(false);
   const lastLessonDataRef = useRef(null);
-  lastLessonDataRef.current = null;
   const lessonStepsRef = useRef([]);
 
   const autoSaveBoardToSupabase = async (editorInstance, latestChatHistory) => {
@@ -508,10 +509,10 @@ export default function App() {
       } else if (parsed.onboarding_complete) {
         navigateToStep(5, true);
       } else {
-        navigateToStep(1, true);
+        navigateToStep(0, true);
       }
     } else {
-      navigateToStep(1, true);
+      navigateToStep(0, true);
     }
   }, []);
 
@@ -652,6 +653,15 @@ export default function App() {
     return <AdminDashboard onLogout={() => navigateToStep(1, true)} />;
   }
 
+  // ==================== PAGE 0: LANDING PAGE ====================
+  if (step === 0) {
+    return (
+      <LandingPage
+        onStart={() => navigateToStep(1)}
+        onLogin={() => navigateToStep(1)}
+      />
+    );
+  }
   // ==================== PAGE 1: LOGIN / SIGN UP ====================
   if (step === 1) {
     return (
@@ -858,7 +868,7 @@ export default function App() {
             <div class="note-header">
               <span class="pill">${isBMMode ? `Nota #${idx + 1}` : `Note #${idx + 1}`}</span>
             </div>
-            ${item.rule ? `<div class="rule">💡 <strong>${isBMMode ? 'Konsep / Hukum:' : 'Concept / Rule:'}</strong> ${item.rule}</div>` : ''}
+            ${item.rule ? `<div class="rule"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.3h6c0-1 .3-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg><strong>${isBMMode ? 'Konsep / Hukum:' : 'Concept / Rule:'}</strong> ${item.rule}</div>` : ''}
             ${item.example ? `<div class="example"><strong>${isBMMode ? 'Contoh Ayat:' : 'Example:'}</strong> ${item.example}</div>` : ''}
           </div>
         `
@@ -877,7 +887,7 @@ export default function App() {
         <title>CikguAI - ${lessonTopic || 'Nota Pembelajaran'}</title>
         <style>
           @page { size: A4; margin: 14mm; }
-- {
+          * {
             box-sizing: border-box;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -993,19 +1003,20 @@ export default function App() {
         </div>
 
         <div class="topic-bar">
-          📚 ${isBMMode ? 'Topik:' : 'Topic:'} ${lessonTopic || '-'}
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5A7CE2" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 6px;"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          ${isBMMode ? 'Topik:' : 'Topic:'} ${lessonTopic || '-'}
         </div>
 
         ${boardImageDataUrl
         ? `<div class="board-box">
-                <div class="board-label">${isBMMode ? '🖼️ Paparan Papan Putih CikguAI' : '🖼️ CikguAI Whiteboard Snapshot'}</div>
+                <div class="board-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>${isBMMode ? 'Paparan Papan Putih CikguAI' : 'CikguAI Whiteboard Snapshot'}</div>
                 <img class="board-img" src="${boardImageDataUrl}" alt="Whiteboard" />
               </div>`
         : ''
       }
 
         ${notesHtml
-        ? `<div class="section-title">${isBMMode ? '📝 Ringkasan Konsep & Contoh Ayat' : '📝 Key Concepts & Examples'}</div>
+        ? `<div class="section-title"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 5px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>${isBMMode ? 'Ringkasan Konsep & Contoh Ayat' : 'Key Concepts & Examples'}</div>
                ${notesHtml}`
         : ''
       }
@@ -2103,6 +2114,15 @@ export default function App() {
               ? lessonTopic
               : cleanTopicFromUrl || (isBM ? 'Bahan Rujukan Pautan' : 'Reference Link Lesson');
 
+          if (!navigator.onLine) {
+            setCurrentSubtitle(
+              isBM
+                ? 'Tiada sambungan internet. Memaparkan nota asas secara luar talian...'
+                : 'No internet connection. Showing basic offline notes...'
+            );
+            throw new Error('Offline mode');
+          }
+
           const result = await generateWhiteboardLesson({
             userMessage: promptMsg,
             chatHistory: [],
@@ -2116,7 +2136,6 @@ export default function App() {
             attachedUrl: activeUrl,
           });
           aiData = result.data;
-          lastLessonDataRef.current = aiData;
         }
 
         const firstMcq =
@@ -2223,8 +2242,8 @@ export default function App() {
         y: nextY,
         text: isHintRequest
           ? isBM
-            ? '💡 Minta Klu (50:50)'
-            : '💡 50:50 Hint'
+            ? 'Minta Klu (50:50)'
+            : '50:50 Hint'
           : isBM
             ? `Jawapan: "${reply}"`
             : `Your turn: "${reply}"`,
@@ -2232,7 +2251,14 @@ export default function App() {
         color: 'blue',
         maxWidth: 480,
       });
-
+      if (!navigator.onLine) {
+        setCurrentSubtitle(
+          isBM
+            ? 'Tiada sambungan internet. Memaparkan nota asas secara luar talian...'
+            : 'No internet connection. Showing basic offline notes...'
+        );
+        throw new Error('Offline mode');
+      }
       setCurrentSubtitle(
         isBM
           ? `Cikgu ${selectedTutor} sedang menyemak jawapan anda...`
@@ -2351,8 +2377,8 @@ export default function App() {
       setIsListening(true);
       setCurrentSubtitle(
         isBM
-          ? '🎙️ Sedang mendengar... Tekan butang Stop (⏹️) untuk hantar'
-          : '🎙️ Listening... Press Stop (⏹️) to send'
+          ? 'Sedang mendengar... Tekan butang Stop untuk hantar'
+          : 'Listening... Press Stop to send'
       );
     };
 
@@ -2590,76 +2616,111 @@ export default function App() {
     runWhiteboardSequence(boardEditor, lastLessonDataRef?.current || null);
   };
   return (
-    <WhiteboardPage
-      t={t}
-      isBM={isBM}
-      userData={userData}
-      selectedTutor={selectedTutor}
-      speakingTutor={speakingTutor}
-      lessonIntroPhase={lessonIntroPhase}
-      setLessonIntroPhase={setLessonIntroPhase}
-      setHasStartedWriting={setHasStartedWriting}
-      hasStartedWriting={hasStartedWriting}
-      boardEditor={boardEditor}
-      setBoardEditor={setBoardEditor}
-      runWhiteboardSequence={runWhiteboardSequence}
-      penPos={penPos}
-      onBackToTopics={() => {
-        if (window.currentTutorAudio) window.currentTutorAudio.pause();
-        setSpeakingTutor(null);
-        navigateToStep(6);
-      }}
-      showFeedbackModal={showFeedbackModal}
-      setShowFeedbackModal={setShowFeedbackModal}
-      isFreePlan={isFreePlan}
-      remainingFreeSeconds={remainingFreeSeconds}
-      onUpgradePlan={() => navigateToStep(5)}
-      showDownloadMenu={showDownloadMenu}
-      setShowDownloadMenu={setShowDownloadMenu}
-      handleExportBoard={handleExportBoard}
-      handleExportWorksheetPDF={handleExportWorksheetPDF}
-      sessionNotes={sessionNotes}
-      isWritingRef={isWritingRef}
-      updateAndSave={updateAndSave}
-      showProfileMenu={showProfileMenu}
-      setShowProfileMenu={setShowProfileMenu}
-      openSettings={openSettings}
-      onLogout={handleResetDemo}
-      showTranscript={showTranscript}
-      setShowTranscript={setShowTranscript}
-      chatHistory={chatHistory}
-      currentSubtitle={currentSubtitle}
-      onSwitchTutor={() => {
-        if (window.currentTutorAudio) window.currentTutorAudio.pause();
-        setSpeakingTutor(null);
-        if (boardEditor) {
-          const snap = extractBoardSnapshotJson(boardEditor);
-          if (snap) {
-            pendingRestoreBoardRef.current = snap;
-            isRestoredSessionRef.current = true;
-          }
+
+    <ErrorBoundary name="WhiteboardPage">
+      <Suspense
+        fallback={
+          <div
+            style={{
+              minHeight: '100vh',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '14px',
+              background: '#F8F7F4',
+              color: '#334155',
+              fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
+            }}
+          >
+            <div
+              style={{
+                width: '38px',
+                height: '38px',
+                border: '4px solid #E2E8F0',
+                borderTopColor: '#5A7CE2',
+                borderRadius: '50%',
+                animation: 'cikguai-spin 0.8s linear infinite',
+              }}
+            />
+            <span style={{ fontSize: '14.5px', fontWeight: 600 }}>
+              {isBM ? 'Menyediakan papan putih...' : 'Preparing whiteboard...'}
+            </span>
+          </div>
         }
-        setHasStartedWriting(false);
-        navigateToStep(7);
-      }}
-      isFollowingTutor={isFollowingTutor}
-      setIsFollowingTutor={setIsFollowingTutor}
-      isMuted={isMuted}
-      setIsMuted={setIsMuted}
-      handleStudentSubmit={handleStudentSubmit}
-      toggleMicrophone={toggleMicrophone}
-      isListening={isListening}
-      studentReply={studentReply}
-      setStudentReply={setStudentReply}
-      hasActiveMcq={hasActiveMcq}
-      handleRequestHint={handleRequestHint}
-      isSettingsOpen={isSettingsOpen}
-      setIsSettingsOpen={setIsSettingsOpen}
-      settingsDraft={settingsDraft}
-      setSettingsDraft={setSettingsDraft}
-      handleSaveSettings={handleSaveSettings}
-      lastLessonDataRef={lastLessonDataRef}
-      onReplayLesson={handleReplayLesson}
-    />
+      >
+        <WhiteboardPage
+          t={t}
+          isBM={isBM}
+          userData={userData}
+          selectedTutor={selectedTutor}
+          speakingTutor={speakingTutor}
+          lessonIntroPhase={lessonIntroPhase}
+          setLessonIntroPhase={setLessonIntroPhase}
+          setHasStartedWriting={setHasStartedWriting}
+          hasStartedWriting={hasStartedWriting}
+          boardEditor={boardEditor}
+          setBoardEditor={setBoardEditor}
+          runWhiteboardSequence={runWhiteboardSequence}
+          penPos={penPos}
+          onBackToTopics={() => {
+            if (window.currentTutorAudio) window.currentTutorAudio.pause();
+            setSpeakingTutor(null);
+            navigateToStep(6);
+          }}
+          showFeedbackModal={showFeedbackModal}
+          setShowFeedbackModal={setShowFeedbackModal}
+          isFreePlan={isFreePlan}
+          remainingFreeSeconds={remainingFreeSeconds}
+          onUpgradePlan={() => navigateToStep(5)}
+          showDownloadMenu={showDownloadMenu}
+          setShowDownloadMenu={setShowDownloadMenu}
+          handleExportBoard={handleExportBoard}
+          handleExportWorksheetPDF={handleExportWorksheetPDF}
+          sessionNotes={sessionNotes}
+          isWritingRef={isWritingRef}
+          updateAndSave={updateAndSave}
+          showProfileMenu={showProfileMenu}
+          setShowProfileMenu={setShowProfileMenu}
+          openSettings={openSettings}
+          onLogout={handleResetDemo}
+          showTranscript={showTranscript}
+          setShowTranscript={setShowTranscript}
+          chatHistory={chatHistory}
+          currentSubtitle={currentSubtitle}
+          onSwitchTutor={() => {
+            if (window.currentTutorAudio) window.currentTutorAudio.pause();
+            setSpeakingTutor(null);
+            if (boardEditor) {
+              const snap = extractBoardSnapshotJson(boardEditor);
+              if (snap) {
+                pendingRestoreBoardRef.current = snap;
+                isRestoredSessionRef.current = true;
+              }
+            }
+            setHasStartedWriting(false);
+            navigateToStep(7);
+          }}
+          isFollowingTutor={isFollowingTutor}
+          setIsFollowingTutor={setIsFollowingTutor}
+          isMuted={isMuted}
+          setIsMuted={setIsMuted}
+          handleStudentSubmit={handleStudentSubmit}
+          toggleMicrophone={toggleMicrophone}
+          isListening={isListening}
+          studentReply={studentReply}
+          setStudentReply={setStudentReply}
+          hasActiveMcq={hasActiveMcq}
+          handleRequestHint={handleRequestHint}
+          isSettingsOpen={isSettingsOpen}
+          setIsSettingsOpen={setIsSettingsOpen}
+          settingsDraft={settingsDraft}
+          setSettingsDraft={setSettingsDraft}
+          handleSaveSettings={handleSaveSettings}
+          lastLessonDataRef={lastLessonDataRef}
+          onReplayLesson={handleReplayLesson}
+        />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

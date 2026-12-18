@@ -3,6 +3,24 @@ import 'tldraw/tldraw.css';
 import { getStudentAnimalAvatar } from '../utils/avatars';
 import SettingsModal from '../components/SettingsModal';
 import FeedbackModal from '../components/FeedbackModal';
+import WhiteboardTutorial from "../components/WhiteboardTutorial";
+import ErrorBoundary from '../components/ErrorBoundary';
+
+const VolumeOnIcon = ({ size = 18, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </svg>
+);
+
+const VolumeOffIcon = ({ size = 18, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <line x1="23" y1="9" x2="17" y2="15" />
+        <line x1="17" y1="9" x2="23" y2="15" />
+    </svg>
+);
 
 export default function WhiteboardPage({
     t,
@@ -109,7 +127,21 @@ export default function WhiteboardPage({
                                 background: '#FFFFFF',
                             }}
                         >
-                            <span style={{ fontSize: '1.5rem' }}>🔊</span>
+                            <div
+                                style={{
+                                    width: '40px',
+                                    height: '40px',
+                                    borderRadius: '10px',
+                                    background: '#EEF2FC',
+                                    color: '#5A7CE2',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <VolumeOnIcon size={20} />
+                            </div>
                             <div>
                                 <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1E2433' }}>
                                     {isBM ? 'Hidupkan bunyi anda' : 'Turn your volume on'}
@@ -133,7 +165,23 @@ export default function WhiteboardPage({
                                 background: '#FFFFFF',
                             }}
                         >
-                            <span style={{ fontSize: '1.5rem' }}>💬</span>
+                            <div
+                                style={{
+                                    width: '40px',
+                                    height: '40px',
+                                    borderRadius: '10px',
+                                    background: '#EEF2FC',
+                                    color: '#5A7CE2',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                                </svg>
+                            </div>
                             <div>
                                 <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1E2433' }}>
                                     {isBM ? 'Tanya soalan bila-bila masa' : 'Ask questions anytime'}
@@ -213,13 +261,15 @@ export default function WhiteboardPage({
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                fontSize: '1.5rem',
                                 color: '#94A3B8',
                             }}
                         >
-                            🔇
+                            <VolumeOffIcon size={24} />
                         </div>
-                        <span style={{ fontSize: '1.5rem', fontWeight: 800, color: '#1E2433' }}>→</span>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1E2433" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12" />
+                            <polyline points="12 5 19 12 12 19" />
+                        </svg>
                         <div
                             style={{
                                 width: '56px',
@@ -230,10 +280,10 @@ export default function WhiteboardPage({
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                fontSize: '1.5rem',
+                                color: '#5A7CE2',
                             }}
                         >
-                            🔊
+                            <VolumeOnIcon size={24} />
                         </div>
                     </div>
 
@@ -259,22 +309,34 @@ export default function WhiteboardPage({
             className="cikguai-board-wrapper"
             style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}
         >
-            <Tldraw
-                onMount={(editor) => {
-                    setBoardEditor(editor);
-                    if (!hasStartedWriting) {
-                        setHasStartedWriting(true);
-                        runWhiteboardSequence(editor);
-                    }
-                }}
-            />
+            <ErrorBoundary name="TldrawCanvas" variant="canvas">
+                <Tldraw
+                    onMount={(editor) => {
+                        setBoardEditor(editor);
+                        if (!hasStartedWriting) {
+                            setHasStartedWriting(true);
+                            runWhiteboardSequence(editor);
+                        }
+                    }}
+                />
+            </ErrorBoundary>
 
             {penPos && (
                 <div
                     className="cikguai-writing-pen"
-                    style={{ left: `${penPos.x}px`, top: `${penPos.y}px` }}
+                    style={{
+                        left: `${penPos.x}px`,
+                        top: `${penPos.y}px`,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#1E2433',
+                        filter: 'drop-shadow(0 2px 4px rgba(15, 23, 42, 0.18))',
+                    }}
                 >
-                    ✏️
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="#FEF7E6" stroke="#1E2433" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                    </svg>
                 </div>
             )}
 
@@ -297,8 +359,12 @@ export default function WhiteboardPage({
                     className="cikguai-circle-btn"
                     title={isBM ? 'Tukar Topik' : 'Back to Topics'}
                     onClick={onBackToTopics}
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                 >
-                    ←
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="19" y1="12" x2="5" y2="12" />
+                        <polyline points="12 19 5 12 12 5" />
+                    </svg>
                 </button>
             </div>
 
@@ -345,7 +411,10 @@ export default function WhiteboardPage({
                             whiteSpace: 'nowrap',
                         }}
                     >
-                        <span>⏳</span>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <polyline points="12 6 12 12 16 14" />
+                        </svg>
                         <span>
                             {Math.ceil(remainingFreeSeconds / 60)} {isBM ? 'min baki' : 'min left'}
                         </span>
@@ -358,6 +427,7 @@ export default function WhiteboardPage({
                         className="cikguai-circle-btn"
                         title={isBM ? 'Muat Turun Nota' : 'Export Notes'}
                         onClick={() => setShowDownloadMenu((prev) => !prev)}
+                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                     >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -408,7 +478,11 @@ export default function WhiteboardPage({
                                 onMouseEnter={(e) => (e.currentTarget.style.background = '#F8F7F4')}
                                 onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                             >
-                                <span>🖼️</span>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                                    <circle cx="8.5" cy="8.5" r="1.5" />
+                                    <polyline points="21 15 16 10 5 21" />
+                                </svg>
                                 <span>{isBM ? 'Simpan Papan (PNG)' : 'Save Board (PNG)'}</span>
                             </button>
 
@@ -439,7 +513,12 @@ export default function WhiteboardPage({
                                 }}
                                 onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                             >
-                                <span>📄</span>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="16" y1="13" x2="8" y2="13" />
+                                    <line x1="16" y1="17" x2="8" y2="17" />
+                                </svg>
                                 <span>{isBM ? 'Lembaran Kerja (PDF)' : 'Worksheet (PDF)'}</span>
                             </button>
                         </div>
@@ -455,8 +534,12 @@ export default function WhiteboardPage({
                             onReplayLesson();
                         }
                     }}
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                 >
-                    ↻
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="23 4 23 10 17 10" />
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                    </svg>
                 </button>
 
                 <button
@@ -668,9 +751,20 @@ export default function WhiteboardPage({
                         <button
                             type="button"
                             onClick={() => setShowTranscript(false)}
-                            style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748B' }}
+                            style={{
+                                border: 'none',
+                                background: 'transparent',
+                                cursor: 'pointer',
+                                color: '#64748B',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                padding: '2px',
+                            }}
                         >
-                            ✕
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
                         </button>
                     </div>
                     {chatHistory.filter((msg) => msg.sender === 'tutor').length > 0 ? (
@@ -704,7 +798,7 @@ export default function WhiteboardPage({
                         transform: 'translateX(-50%)',
                         zIndex: 40,
                         maxWidth: '620px',
-                        width: 'calc(100% - 480px',
+                        width: 'calc(100% - 480px)',
                         minWidth: '280px',
                         textAlign: 'center',
                         pointerEvents: 'none',
@@ -713,7 +807,7 @@ export default function WhiteboardPage({
                     <span
                         style={{
                             display: '-webkit-box',
-                            WekitLineClamp: 2,
+                            WebkitLineClamp: 2,
                             WebkitBoxOrient: 'vertical',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -815,6 +909,9 @@ export default function WhiteboardPage({
                                 }
                             }}
                             style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
                                 background: isFollowingTutor ? '#EEF2FC' : 'transparent',
                                 color: isFollowingTutor ? '#5A7CE2' : '#475569',
                             }}
@@ -831,27 +928,46 @@ export default function WhiteboardPage({
                             type="button"
                             className="cikguai-circle-btn"
                             title={isBM ? 'Transkrip' : 'Transcript'}
-                            style={{ fontWeight: 800 }}
                             onClick={() => setShowTranscript((prev) => !prev)}
+                            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         >
-                            •••
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="1" />
+                                <circle cx="19" cy="12" r="1" />
+                                <circle cx="5" cy="12" r="1" />
+                            </svg>
                         </button>
 
                         <button
                             type="button"
                             className="cikguai-circle-btn"
-                            title={isBM ? 'Jeda / Main' : 'Pause / Play'}
+                            title={isBM ? 'Jeda / Main Semula' : 'Pause / Replay'}
                             onClick={() => {
-                                if (window.currentTutorAudio) {
-                                    if (window.currentTutorAudio.paused) {
-                                        window.currentTutorAudio.play();
-                                    } else {
-                                        window.currentTutorAudio.pause();
-                                    }
+                                const audio = window.currentTutorAudio;
+                                if (!audio) return;
+
+                                if (audio.ended) {
+                                    // Kalau dah habis, ulang dari saat 0 (tak guna API)
+                                    audio.currentTime = 0;
+                                    audio.play();
+                                } else if (audio.paused) {
+                                    audio.play();
+                                } else {
+                                    audio.pause();
                                 }
                             }}
+                            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         >
-                            {speakingTutor === selectedTutor ? '❚❚' : '▶'}
+                            {speakingTutor === selectedTutor ? (
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                                    <rect x="6" y="4" width="4" height="16" rx="1" />
+                                    <rect x="14" y="4" width="4" height="16" rx="1" />
+                                </svg>
+                            ) : (
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                                    <polygon points="6 4 20 12 6 20 6 4" />
+                                </svg>
+                            )}
                         </button>
 
                         <button
@@ -862,8 +978,14 @@ export default function WhiteboardPage({
                                 setIsMuted((m) => !m);
                                 if (window.currentTutorAudio) window.currentTutorAudio.pause();
                             }}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: isMuted ? '#94A3B8' : '#475569',
+                            }}
                         >
-                            {isMuted ? '🔇' : '🔊'}
+                            {isMuted ? <VolumeOffIcon size={16} /> : <VolumeOnIcon size={16} />}
                         </button>
                     </div>
                 </div>
@@ -925,8 +1047,8 @@ export default function WhiteboardPage({
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 cursor: 'pointer',
-                                fontSize: '1.05rem',
                                 background: isListening ? '#FFF5F7' : '#FFFFFF',
+                                color: isListening ? '#D96B98' : '#475569',
                                 border: isListening ? '2px solid #D96B98' : undefined,
                             }}
                             title={
@@ -935,7 +1057,18 @@ export default function WhiteboardPage({
                                     : isBM ? 'Tekan untuk bercakap' : 'Click to speak'
                             }
                         >
-                            {isListening ? '🔴' : '🎙️'}
+                            {isListening ? (
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                    <circle cx="12" cy="12" r="7" />
+                                </svg>
+                            ) : (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                                    <line x1="12" y1="19" x2="12" y2="23" />
+                                    <line x1="8" y1="23" x2="16" y2="23" />
+                                </svg>
+                            )}
                         </button>
 
                         <form
@@ -982,7 +1115,12 @@ export default function WhiteboardPage({
                                         whiteSpace: 'nowrap',
                                     }}
                                 >
-                                    💡 {isBM ? 'Klu' : 'Hint'}
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M9 18h6" />
+                                        <path d="M10 22h4" />
+                                        <path d="M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.3h6c0-1 .3-1.8 1-2.3A7 7 0 0 0 12 2z" />
+                                    </svg>
+                                    {isBM ? 'Klu' : 'Hint'}
                                 </button>
                             )}
                             <button
@@ -993,11 +1131,16 @@ export default function WhiteboardPage({
                                     color: '#FFFFFF',
                                     width: '32px',
                                     height: '32px',
-                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
                                 }}
                                 title={isBM ? 'Hantar' : 'Send'}
                             >
-                                →
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                                    <line x1="5" y1="12" x2="19" y2="12" />
+                                    <polyline points="12 5 19 12 12 19" />
+                                </svg>
                             </button>
                         </form>
                     </div>
@@ -1017,6 +1160,7 @@ export default function WhiteboardPage({
                 }}
                 onLogout={onLogout}
             />
+            <WhiteboardTutorial isBM={isBM} />
         </div>
     );
 }

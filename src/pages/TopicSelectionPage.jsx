@@ -8,9 +8,22 @@ import SettingsModal from '../components/SettingsModal';
 import FeedbackModal from '../components/FeedbackModal';
 
 const MODE_ICONS = {
-    Topic: '📖',
-    'Exam Prep': '⚡',
-    Homework: '✏️',
+    Topic: (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+        </svg>
+    ),
+    'Exam Prep': (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+        </svg>
+    ),
+    Homework: (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+        </svg>
+    ),
 };
 
 export default function TopicSelectionPage({
@@ -228,32 +241,46 @@ export default function TopicSelectionPage({
                             className="sidebar-close-btn"
                             onClick={() => setIsSidebarOpen(false)}
                             title="Close menu"
+                            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         >
-                            ✕
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
                         </button>
                     </div>
 
                     <button
                         type="button"
                         className="sidebar-nav-btn"
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                         onClick={() => {
                             if (onNewBoard) onNewBoard();
                             setShowHistory(false);
                             setIsSidebarOpen(false);
                         }}
                     >
-                        <span>📝</span> {t.newBoard}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                        </svg>
+                        {t.newBoard}
                     </button>
 
                     <button
                         type="button"
                         className={`sidebar-nav-btn ${showHistory ? 'active' : ''}`}
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                         onClick={() => {
                             setShowHistory(true);
                             setIsSidebarOpen(false);
                         }}
                     >
-                        <span>🕒</span> {t.allHistory}
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <polyline points="12 6 12 12 16 14" />
+                        </svg>
+                        {t.allHistory}
                     </button>
 
                     <div className="sidebar-section-label">{t.recentBoards}</div>
@@ -315,11 +342,15 @@ export default function TopicSelectionPage({
                                             color: '#64748B',
                                             cursor: 'pointer',
                                             padding: '0.35rem',
-                                            fontSize: '0.8rem',
                                             borderRadius: '6px',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
                                         }}
                                     >
-                                        ✏️
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                                        </svg>
                                     </button>
                                     <button
                                         type="button"
@@ -333,12 +364,17 @@ export default function TopicSelectionPage({
                                             border: 'none',
                                             color: '#94A3B8',
                                             cursor: 'pointer',
-                                            padding: '0.35rem 0.5rem',
-                                            fontSize: '0.85rem',
+                                            padding: '0.35rem',
                                             borderRadius: '6px',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
                                         }}
                                     >
-                                        ✕
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <line x1="18" y1="6" x2="6" y2="18" />
+                                            <line x1="6" y1="6" x2="18" y2="18" />
+                                        </svg>
                                     </button>
                                 </div>
                             );
@@ -378,16 +414,7 @@ export default function TopicSelectionPage({
                                     justifyContent: 'center',
                                 }}
                             >
-                                <svg
-                                    width="18"
-                                    height="18"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                >
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <polyline points="15 18 9 12 15 6" />
                                 </svg>
                             </button>
@@ -402,8 +429,13 @@ export default function TopicSelectionPage({
                                 className="hamburger-btn"
                                 onClick={() => setIsSidebarOpen(true)}
                                 title="Open boards & history"
+                                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                             >
-                                ☰
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <line x1="3" y1="6" x2="21" y2="6" />
+                                    <line x1="3" y1="12" x2="21" y2="12" />
+                                    <line x1="3" y1="18" x2="21" y2="18" />
+                                </svg>
                             </button>
                             <div className="brand-logo" style={{ marginBottom: 0 }}>
                                 CikguAI
@@ -429,7 +461,10 @@ export default function TopicSelectionPage({
                                     cursor: 'default',
                                 }}
                             >
-                                🔥 {stats.streak || 0}
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill={(stats.streak || 0) > 0 ? '#F59E0B' : 'none'} stroke={(stats.streak || 0) > 0 ? '#B45309' : '#64748B'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+                                </svg>
+                                {stats.streak || 0}
                             </span>
                         </>
                     )}
@@ -450,7 +485,7 @@ export default function TopicSelectionPage({
                     <button
                         type="button"
                         className="icon-btn"
-                        style={{ borderRadius: '8px' }}
+                        style={{ borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                         title="Switch Language / Tukar Bahasa"
                         onClick={() =>
                             updateAndSave({
@@ -458,7 +493,12 @@ export default function TopicSelectionPage({
                             })
                         }
                     >
-                        🌐 {isBM ? 'BM' : 'EN'}
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="2" y1="12" x2="22" y2="12" />
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                        </svg>
+                        {isBM ? 'BM' : 'EN'}
                     </button>
 
                     <div style={{ position: 'relative', display: 'inline-block' }}>
@@ -578,16 +618,7 @@ export default function TopicSelectionPage({
                                     onMouseEnter={(e) => (e.currentTarget.style.background = '#F8F7F4')}
                                     onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                                 >
-                                    <svg
-                                        width="16"
-                                        height="16"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                         <circle cx="12" cy="12" r="3" />
                                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
                                     </svg>
@@ -618,16 +649,7 @@ export default function TopicSelectionPage({
                                     onMouseEnter={(e) => (e.currentTarget.style.background = '#F8F7F4')}
                                     onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                                 >
-                                    <svg
-                                        width="16"
-                                        height="16"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                                         <line x1="9" y1="9" x2="15" y2="9" />
                                         <line x1="9" y1="13" x2="13" y2="13" />
@@ -661,16 +683,7 @@ export default function TopicSelectionPage({
                                     onMouseEnter={(e) => (e.currentTarget.style.background = '#FFF5F7')}
                                     onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                                 >
-                                    <svg
-                                        width="16"
-                                        height="16"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                                         <polyline points="16 17 21 12 16 7" />
                                         <line x1="21" y1="12" x2="9" y2="12" />
@@ -769,21 +782,46 @@ export default function TopicSelectionPage({
                             }}
                         >
                             {filteredBoards.length === 0 ? (
-                                <p
+                                <div
                                     style={{
+                                        padding: '2.5rem 1.25rem',
+                                        margin: '1rem 0',
+                                        borderRadius: '12px',
+                                        border: '1px dashed #CBD5E1',
+                                        background: '#F8FAFC',
                                         textAlign: 'center',
-                                        padding: '3.5rem 1rem',
                                         color: '#64748B',
-                                        margin: 0,
                                         fontSize: '0.9rem',
+                                        lineHeight: 1.5,
                                     }}
                                 >
-                                    {historyFilter === 'All'
-                                        ? t.noBoards
-                                        : isBM
-                                            ? `Tiada rekod untuk kategori "${historyFilter}".`
-                                            : `No lessons found for "${historyFilter}".`}
-                                </p>
+                                    <svg
+                                        width="28"
+                                        height="28"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="#94A3B8"
+                                        strokeWidth="1.8"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        style={{ marginBottom: '8px' }}
+                                    >
+                                        <rect x="3" y="4" width="18" height="14" rx="2" />
+                                        <path d="M8 20h8M12 18v2" />
+                                    </svg>
+                                    <div style={{ fontWeight: 600, color: '#475569' }}>
+                                        {historyFilter === 'All'
+                                            ? t.noBoards
+                                            : isBM
+                                                ? `Tiada rekod untuk kategori "${historyFilter}".`
+                                                : `No lessons found for "${historyFilter}".`}
+                                    </div>
+                                    <div style={{ fontSize: '0.82rem', marginTop: '4px' }}>
+                                        {isBM
+                                            ? 'Taip topik di sebelah untuk mula belajar.'
+                                            : 'Type a topic to start your first lesson.'}
+                                    </div>
+                                </div>
                             ) : (
                                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                                     <thead>
@@ -904,16 +942,7 @@ export default function TopicSelectionPage({
                                                                     e.currentTarget.style.background = 'transparent';
                                                                 }}
                                                             >
-                                                                <svg
-                                                                    width="17"
-                                                                    height="17"
-                                                                    viewBox="0 0 24 24"
-                                                                    fill="none"
-                                                                    stroke="currentColor"
-                                                                    strokeWidth="1.8"
-                                                                    strokeLinecap="round"
-                                                                    strokeLinejoin="round"
-                                                                >
+                                                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                                                                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                                                                     <circle cx="12" cy="12" r="3" />
                                                                 </svg>
@@ -944,16 +973,7 @@ export default function TopicSelectionPage({
                                                                     e.currentTarget.style.background = 'transparent';
                                                                 }}
                                                             >
-                                                                <svg
-                                                                    width="16"
-                                                                    height="16"
-                                                                    viewBox="0 0 24 24"
-                                                                    fill="none"
-                                                                    stroke="currentColor"
-                                                                    strokeWidth="1.8"
-                                                                    strokeLinecap="round"
-                                                                    strokeLinejoin="round"
-                                                                >
+                                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                                                                     <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
                                                                 </svg>
                                                             </button>
@@ -983,16 +1003,7 @@ export default function TopicSelectionPage({
                                                                     e.currentTarget.style.background = 'transparent';
                                                                 }}
                                                             >
-                                                                <svg
-                                                                    width="16"
-                                                                    height="16"
-                                                                    viewBox="0 0 24 24"
-                                                                    fill="none"
-                                                                    stroke="currentColor"
-                                                                    strokeWidth="1.8"
-                                                                    strokeLinecap="round"
-                                                                    strokeLinejoin="round"
-                                                                >
+                                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                                                                     <polyline points="3 6 5 6 21 6" />
                                                                     <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
                                                                     <path d="M10 11v6" />
@@ -1032,7 +1043,12 @@ export default function TopicSelectionPage({
                                     setError('');
                                 }}
                             >
-                                <span className="mode-card-icon">{MODE_ICONS[mode]}</span>
+                                <span
+                                    className="mode-card-icon"
+                                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                >
+                                    {MODE_ICONS[mode]}
+                                </span>
                                 <span>{t.modes[mode]}</span>
                             </button>
                         ))}
@@ -1087,10 +1103,15 @@ export default function TopicSelectionPage({
                                             border: 'none',
                                             color: '#BE3455',
                                             cursor: 'pointer',
-                                            fontWeight: 700,
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            padding: '4px',
                                         }}
                                     >
-                                        ✕
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                            <line x1="18" y1="6" x2="6" y2="18" />
+                                            <line x1="6" y1="6" x2="18" y2="18" />
+                                        </svg>
                                     </button>
                                 )}
                             </div>
@@ -1113,7 +1134,9 @@ export default function TopicSelectionPage({
                                     maxWidth: '100%',
                                 }}
                             >
-                                <span>📎</span>
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                                </svg>
                                 <span
                                     style={{
                                         overflow: 'hidden',
@@ -1136,13 +1159,16 @@ export default function TopicSelectionPage({
                                         background: 'transparent',
                                         border: 'none',
                                         color: '#5A7CE2',
-                                        fontWeight: 700,
                                         cursor: 'pointer',
-                                        padding: '0 2px',
-                                        fontSize: '0.85rem',
+                                        padding: '2px',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
                                     }}
                                 >
-                                    ✕
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                                        <line x1="18" y1="6" x2="6" y2="18" />
+                                        <line x1="6" y1="6" x2="18" y2="18" />
+                                    </svg>
                                 </button>
                             </div>
                         )}
@@ -1168,13 +1194,23 @@ export default function TopicSelectionPage({
                                             const file = e.target.files?.[0];
                                             if (!file) return;
                                             try {
+                                                setError('');
                                                 setAttachedFileName(file.name);
-                                                const fileObj = await processUploadedStudyFile(file);
+                                                const fileObj = await processUploadedStudyFile(file, isBM ? 'ms' : 'en');
                                                 setAttachedFileData(fileObj);
                                                 attachedFileRef.current = fileObj;
                                             } catch (err) {
                                                 console.error('Failed to process file:', err);
-                                                setError('Failed to read image file. Please try another file.');
+                                                setAttachedFileName('');
+                                                setAttachedFileData(null);
+                                                if (attachedFileRef) attachedFileRef.current = null;
+                                                e.target.value = '';
+                                                setError(
+                                                    err?.message ||
+                                                    (isBM
+                                                        ? 'Gagal membaca fail gambar. Sila cuba fail lain.'
+                                                        : 'Failed to read image file. Please try another file.')
+                                                );
                                             }
                                         }}
                                     />
@@ -1264,15 +1300,15 @@ export default function TopicSelectionPage({
                                 borderRadius: '50%',
                                 background: '#DCFCE7',
                                 color: '#16A34A',
-                                fontSize: '1.6rem',
-                                fontWeight: 800,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 margin: '0 auto 1rem',
                             }}
                         >
-                            ✓
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
                         </div>
                         <div className="step-indicator" style={{ color: '#16A34A' }}>
                             {isBM ? 'Langganan Berjaya' : 'Subscription Confirmed'}
