@@ -725,25 +725,7 @@ export default function WhiteboardPage({
 
             {/* Panel Transkrip Kuliah */}
             {showTranscript && (
-                <div
-                    style={{
-                        position: 'absolute',
-                        bottom: '74px',
-                        left: '20px',
-                        zIndex: 550,
-                        width: '300px',
-                        maxHeight: '340px',
-                        overflowY: 'auto',
-                        background: '#FFFFFF',
-                        borderRadius: '12px',
-                        padding: '1rem',
-                        boxShadow: '0 8px 24px rgba(30, 36, 51, 0.1)',
-                        border: '1px solid #E2E0D8',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.75rem',
-                    }}
-                >
+                <div className="wb-transcript-panel">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <strong style={{ fontSize: '0.85rem', color: '#1E2433' }}>
                             {isBM ? 'Transkrip Cikgu' : 'Tutor Transcript'}
@@ -790,61 +772,17 @@ export default function WhiteboardPage({
 
             {/* Subtitle Tengah Bawah */}
             {currentSubtitle && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        bottom: '18px',
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        zIndex: 40,
-                        maxWidth: '620px',
-                        width: 'calc(100% - 480px)',
-                        minWidth: '280px',
-                        textAlign: 'center',
-                        pointerEvents: 'none',
-                    }}
-                >
-                    <span
-                        style={{
-                            display: '-webkit-box',
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: 'vertical',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            fontSize: '0.85rem',
-                            fontWeight: 600,
-                            color: '#1E2433',
-                            background: 'rgba(255,255,255,0.88)',
-                            backdropFilter: 'blur(6px)',
-                            WebkitBackdropFilter: 'blur(6px)',
-                            border: '1px solid rgba(226,224,216,0.9)',
-                            boxShadow: '0 4px 14px rgba(30, 36, 51, 0.06)',
-                            padding: '0.45rem 1.1rem',
-                            borderRadius: '999px',
-                            lineHeight: 1.4,
-                        }}
-                    >
+                <div className="wb-subtitle">
+                    <span className="wb-subtitle-text">
                         {currentSubtitle}
                     </span>
                 </div>
             )}
 
             {/* Bar Bawah */}
-            <div
-                style={{
-                    position: 'absolute',
-                    bottom: '18px',
-                    left: '18px',
-                    right: '18px',
-                    zIndex: 500,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.75rem',
-                }}
-            >
+            <div className="wb-bottom-bar">
                 {/* Kiri Bawah: Avatar + Kawalan Suara */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                <div className="wb-tutor-controls">
                     <div
                         onClick={onSwitchTutor}
                         title={isBM ? 'Tukar Tutor' : 'Switch Tutor'}
@@ -947,7 +885,6 @@ export default function WhiteboardPage({
                                 if (!audio) return;
 
                                 if (audio.ended) {
-                                    // Kalau dah habis, ulang dari saat 0 (tak guna API)
                                     audio.currentTime = 0;
                                     audio.play();
                                 } else if (audio.paused) {
@@ -991,16 +928,9 @@ export default function WhiteboardPage({
                 </div>
 
                 {/* Kanan Bawah: Quick-Reply + Mikrofon & Input */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', flexShrink: 0 }}>
+                <div className="wb-reply-area">
                     {lessonIntroPhase === 'board' && !speakingTutor && (
-                        <div
-                            style={{
-                                display: 'flex',
-                                gap: '8px',
-                                justifyContent: 'flex-end',
-                                flexWrap: 'wrap',
-                            }}
-                        >
+                        <div className="wb-quick-replies">
                             {(isBM
                                 ? ['Faham, teruskan', 'Beri contoh lain', 'Ulang semula']
                                 : ['Understood, continue', 'Give another example', 'Repeat that']
@@ -1008,25 +938,8 @@ export default function WhiteboardPage({
                                 <button
                                     key={chipText}
                                     type="button"
+                                    className="wb-chip-btn"
                                     onClick={() => handleStudentSubmit(null, chipText)}
-                                    style={{
-                                        background: '#FFFFFF',
-                                        border: '1px solid #D8D5CC',
-                                        borderRadius: '8px',
-                                        padding: '6px 12px',
-                                        fontSize: '0.82rem',
-                                        fontWeight: 600,
-                                        color: '#1E2433',
-                                        cursor: 'pointer',
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        e.currentTarget.style.background = '#F8F7F4';
-                                        e.currentTarget.style.borderColor = '#5A7CE2';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.background = '#FFFFFF';
-                                        e.currentTarget.style.borderColor = '#D8D5CC';
-                                    }}
                                 >
                                     {chipText}
                                 </button>
@@ -1034,7 +947,7 @@ export default function WhiteboardPage({
                         </div>
                     )}
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                    <div className="wb-input-row">
                         <button
                             type="button"
                             onClick={toggleMicrophone}
@@ -1073,27 +986,14 @@ export default function WhiteboardPage({
 
                         <form
                             onSubmit={handleStudentSubmit}
-                            className="cikguai-icon-pill"
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                padding: '4px 6px 4px 16px',
-                                gap: '0.4rem',
-                            }}
+                            className="cikguai-icon-pill wb-reply-form"
                         >
                             <input
                                 type="text"
+                                className="wb-reply-input"
                                 value={studentReply}
                                 onChange={(e) => setStudentReply(e.target.value)}
                                 placeholder={isBM ? 'Taip jawapan atau soalan...' : 'Type your answer or question...'}
-                                style={{
-                                    border: 'none',
-                                    outline: 'none',
-                                    background: 'transparent',
-                                    fontSize: '0.86rem',
-                                    width: '210px',
-                                    color: '#1E2433',
-                                }}
                             />
                             {hasActiveMcq && (
                                 <button

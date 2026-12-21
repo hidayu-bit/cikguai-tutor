@@ -70,13 +70,21 @@ export const restoreBoardSnapshotToEditor = (editorInstance, snapshotJson) => {
     try {
         // 1. Cuba tldraw loadSnapshot rasmi dahulu
         if (typeof editorInstance.loadSnapshot === 'function') {
-            editorInstance.loadSnapshot(snapshotJson);
+            try {
+                editorInstance.loadSnapshot(snapshotJson);
+            } catch (loadErr) {
+                console.warn('loadSnapshot gagal, guna sandaran manual:', loadErr);
+            }
+
             if (editorInstance.getCurrentPageShapeIds().size > 0) {
+                setTimeout(() => {
+                    editorInstance.zoomToFit({ animation: { duration: 300 } });
+                }, 100);
                 return true;
             }
         }
 
-        // 2. Sandaran selamat: ekstrak hanya rekod 'shape' dan 'asset' supaya tidak bercanggah dengan ID halaman semasa
+        // 2. Sandaran selamat: ekstrak hanya rekod 'shape' dan 'asset'
         const rawRecords =
             snapshotJson.document?.store ||
             snapshotJson.store ||
@@ -98,6 +106,9 @@ export const restoreBoardSnapshotToEditor = (editorInstance, snapshotJson) => {
                 editorInstance.store.mergeRemoteChanges(() => {
                     editorInstance.store.put(recordsArray);
                 });
+                setTimeout(() => {
+                    editorInstance.zoomToFit({ animation: { duration: 300 } });
+                }, 100);
                 return true;
             }
         }
