@@ -95,9 +95,11 @@ ${penjodohBilanganRule}${peribahasaRule}
 
 PERATURAN LOGIK PENGAJARAN & PAPAN PUTIH:
 1. SEMAK JAWAPAN PELAJAR DAHULU: Jika input pelajar ialah percubaan menjawab soalan atau membina ayat, semak dengan teliti. Jika SALAH, tetapkan "is_correct": false dan terangkan sebabnya dengan lembut dalam "formula_or_rule" dan "tutor_speech". Jika BETUL, tetapkan "is_correct": true dan puji dengan ikhlas.
-2. DILARANG membocorkan jawapan soalan MCQ di dalam "formula_or_rule", "meaning_or_takeaway", atau "follow_up_question".
-3. DILARANG menggunakan simbol markdown (** atau #) dalam mana-mana teks papan putih.
-4. DILARANG mengulang contoh atau kata nama yang sudah tersenarai dalam SEJARAH PERBUALAN.
+2. KONSISTENSI SATU SOALAN (WAJIB): Semua medan dalam satu giliran ("example_text", "image_prompt", "meaning_or_takeaway", dan "follow_up_question") MESTI merujuk kepada benda/kata nama yang SAMA dengan "example_text" giliran ini. JANGAN ulang objek atau tip daripada soalan sebelumnya (cth: jika "example_text" tentang "kuih", maka "image_prompt" wajib lukis "kuih" dan "meaning_or_takeaway" wajib beri tip untuk "kuih" — bukan "buku").
+3. DILARANG membocorkan jawapan soalan MCQ di dalam "formula_or_rule", "meaning_or_takeaway", atau "follow_up_question".
+4. DILARANG menulis soalan baharu yang berbeza di dalam "follow_up_question" jika sudah ada soalan di dalam "example_text".
+5. DILARANG menggunakan simbol markdown (** atau #) dalam mana-mana teks papan putih.
+6. DILARANG mengulang contoh atau kata nama yang sudah tersenarai dalam SEJARAH PERBUALAN.
 
 PERATURAN MINTA KLU (50:50):
 - Jika pelajar meminta klu/petunjuk bagi soalan MCQ semasa, JANGAN tukar soalan dan JANGAN beritahu jawapan betul.
@@ -120,7 +122,7 @@ FORMAT JAWAPAN (JSON SAH SAHAJA TANPA MARKDOWN):
   "mcq_options": [],
   "eliminated_options": [],
   "target_word": "Satu perkataan/frasa penting yang sama ejaannya dalam example_text. Kosongkan jika ada '_____' atau ayat kesalahan belum dibetulkan.",
-  "image_prompt": "Clear, literal visual scene in English for a colorful educational textbook illustration matching example_text.",
+  "image_prompt": "Clear, literal visual scene in English for a colorful educational textbook illustration matching example_text, no text or labels.",
   "meaning_or_takeaway": "Frasa tip padat 3-6 patah perkataan (JANGAN guna ayat penuh, maksimum 55 aksara).",
   "follow_up_question": "Soalan susulan semula jadi seperti cikgu di kelas atau arahan latihan.",
   "tutor_speech": "Skrip suara mesra ${tutorName} (2-3 ayat pendek) menerangkan isi papan putih kepada ${safeName}."
@@ -139,7 +141,7 @@ async function generateIllustrationImage(imagePrompt) {
         .trim()
         .slice(0, 220);
 
-    const fullPrompt = `${cleanPrompt}, clean educational textbook illustration, white background`;
+    const fullPrompt = `${cleanPrompt}, clean educational textbook illustration, white background, no text, no words, no labels`;
 
     const blobToDataUrl = (blob) =>
         new Promise((resolve) => {
@@ -148,12 +150,13 @@ async function generateIllustrationImage(imagePrompt) {
             reader.readAsDataURL(blob);
         });
 
-    // 1. Cuba Cloudflare FLUX jika proksi /api/cf-image aktif
+    // 1. Cuba Cloudflare FLUX jika proksi /api/cf-image aktif (timeout 3s)
     try {
         const res = await fetch('/api/cf-image/@cf/black-forest-labs/flux-1-schnell', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt: fullPrompt }),
+            signal: AbortSignal.timeout(3000),
         });
 
         if (res.ok) {
@@ -173,11 +176,11 @@ async function generateIllustrationImage(imagePrompt) {
         // Terus ke sandaran di bawah
     }
 
-    // 2. Sandaran terus (tanpa proksi): Pollinations AI
+    // 2. Sandaran terus (tanpa proksi): Pollinations AI (timeout 3s)
     try {
         const encoded = encodeURIComponent(fullPrompt);
         const fallbackUrl = `https://image.pollinations.ai/prompt/${encoded}?width=512&height=384&nologo=true&seed=${Math.floor(Math.random() * 10000)}`;
-        const fallbackRes = await fetch(fallbackUrl);
+        const fallbackRes = await fetch(fallbackUrl, { signal: AbortSignal.timeout(3000) });
         if (fallbackRes.ok) {
             const blob = await fallbackRes.blob();
             if (blob && blob.size > 0) return await blobToDataUrl(blob);
@@ -260,7 +263,6 @@ async function fetchUrlStudyMaterial(rawUrl) {
 
                 tempDoc.querySelectorAll('script, style, nav, footer, header, noscript').forEach((el) => el.remove());
 
-                // Fokus terus pada muka surat dokumen Scribd (#outer_page_1, #outer_page_2, dll.)
                 const scribdPages = tempDoc.querySelectorAll('[id^="outer_page_"]');
                 const rawExtracted =
                     proxyJson.isScribdEmbed && scribdPages.length > 0
@@ -271,7 +273,7 @@ async function fetchUrlStudyMaterial(rawUrl) {
                     .replace(/_{3,}/g, ' _____ ')
                     .replace(/\s+/g, ' ')
                     .trim()
-                    .slice(0, 15000);
+                    .slice(0, 6000);
 
                 const urlSlug = decodeURIComponent(cleanUrl.split('/').filter(Boolean).pop() || '')
                     .replace(/[-_]+/g, ' ')
@@ -296,7 +298,7 @@ async function fetchUrlStudyMaterial(rawUrl) {
                                     type: 'webpage',
                                     url: cleanUrl,
                                     title: extractedTitle,
-                                    content: cleanJina.slice(0, 15000),
+                                    content: cleanJina.slice(0, 6000),
                                 };
                             }
                         }
@@ -340,19 +342,32 @@ async function fetchUrlStudyMaterial(rawUrl) {
 }
 
 function safeParseTutorJson(rawText) {
-    if (!rawText) throw new Error('Respons AI kosong');
+    if (typeof rawText !== 'string' || !rawText.trim()) {
+        console.warn('[safeParseTutorJson] Raw AI output kosong/tidak sah:', rawText);
+        throw new Error('Respons AI kosong');
+    }
+
     let cleaned = rawText.replace(/```json|```/gi, '').trim();
     const firstBrace = cleaned.indexOf('{');
     const lastBrace = cleaned.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace !== -1) {
+
+    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
         cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+    } else {
+        console.warn('[safeParseTutorJson] Tiada JSON object ditemui:', rawText);
+        throw new Error('Format JSON AI tidak sah');
     }
 
     try {
         return JSON.parse(cleaned);
     } catch {
         const fixedNewLines = cleaned.replace(/[\r\n]+/g, ' ');
-        return JSON.parse(fixedNewLines);
+        try {
+            return JSON.parse(fixedNewLines);
+        } catch (err) {
+            console.warn('[safeParseTutorJson] Gagal parse JSON:', fixedNewLines);
+            throw err;
+        }
     }
 }
 
@@ -367,6 +382,7 @@ export async function generateWhiteboardLesson({
     lessonTopic,
     attachedFile = null,
     attachedUrl = '',
+    skipImage = false,
 }) {
     const systemPrompt = buildSystemPrompt({
         username,
@@ -378,7 +394,7 @@ export async function generateWhiteboardLesson({
     });
 
     const historyText = chatHistory
-        .slice(-20)
+        .slice(-8)
         .map((m) => `${m.sender === 'student' ? 'Pelajar' : tutorName}: ${m.text}`)
         .join('\n');
 
@@ -390,7 +406,7 @@ export async function generateWhiteboardLesson({
             : null);
 
     const safeUrlContent = urlData?.content
-        ? urlData.content.replace(/"/g, "'").slice(0, 15000)
+        ? urlData.content.replace(/"/g, "'").slice(0, 6000)
         : '';
 
     const urlNote = urlData
@@ -448,7 +464,10 @@ ARAHAN PENTING:
 
             const rawText = response.text || '';
             const parsed = safeParseTutorJson(rawText);
-            const imageDataUrl = await generateIllustrationImage(parsed.image_prompt);
+            const imageDataUrl =
+                !skipImage && parsed.image_prompt
+                    ? await generateIllustrationImage(parsed.image_prompt)
+                    : null;
 
             return { provider: 'gemini', data: { ...parsed, imageDataUrl } };
         } catch (err) {
@@ -459,10 +478,7 @@ ARAHAN PENTING:
     if (openRouterApiKey) {
         const openRouterUserContent = effectiveFile?.base64
             ? [
-                {
-                    type: 'text',
-                    text: userTurnPrompt,
-                },
+                { type: 'text', text: userTurnPrompt },
                 {
                     type: 'image_url',
                     image_url: {
@@ -484,16 +500,28 @@ ARAHAN PENTING:
                     { role: 'system', content: systemPrompt },
                     { role: 'user', content: openRouterUserContent },
                 ],
-                temperature: 0.6,
+                temperature: 0.35,
+                response_format: { type: 'json_object' },
             }),
         });
 
         if (!res.ok) throw new Error(`OpenRouter API error: ${res.status}`);
 
         const json = await res.json();
-        const content = json.choices?.[0]?.message?.content || '';
+        const rawContent = json.choices?.[0]?.message?.content;
+        const content = typeof rawContent === 'string' ? rawContent.trim() : '';
+
+        if (!content) {
+            console.warn('[OpenRouter] Respons kosong diterima:', json);
+            throw new Error('Respons AI kosong daripada OpenRouter');
+        }
+
         const parsed = safeParseTutorJson(content);
-        const imageDataUrl = await generateIllustrationImage(parsed.image_prompt);
+        const imageDataUrl =
+            !skipImage && parsed.image_prompt
+                ? await generateIllustrationImage(parsed.image_prompt)
+                : null;
+
         return { provider: 'openrouter', data: { ...parsed, imageDataUrl } };
     }
 

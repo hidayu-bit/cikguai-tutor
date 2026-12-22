@@ -14,7 +14,6 @@ const urlFetcherPlugin = () => ({
           return;
         }
 
-        // Jika pautan Scribd, tarik teks sebenar dari halaman embed + JSONP halaman 1-3
         const scribdMatch = targetUrl.match(/scribd\.com\/(?:document|doc|presentation)\/(\d+)/i);
         if (scribdMatch) {
           const embedUrl = `https://www.scribd.com/embeds/${scribdMatch[1]}/content?start_page=1&view_mode=scroll`;
@@ -24,7 +23,6 @@ const urlFetcherPlugin = () => ({
           const embedHtml = await embedRes.text();
           let extractedPagesHtml = embedHtml;
 
-          // Cari semua pautan JSONP halaman (pages/1-..., pages/2-...) dalam HTML embed Scribd
           const jsonpUrls = [...embedHtml.matchAll(/https:\/\/[^"'\s\\]+pages\/\d+-[^"'\s\\]+\.jsonp/g)]
             .map((m) => m[0])
             .slice(0, 15);
@@ -33,7 +31,6 @@ const urlFetcherPlugin = () => ({
             try {
               const pRes = await fetch(jUrl);
               const pRaw = await pRes.text();
-              // Buka balutan JSONP: window.page1_callback(["<html>..."])
               const jsonStart = pRaw.indexOf('[');
               const jsonEnd = pRaw.lastIndexOf(']');
               if (jsonStart !== -1 && jsonEnd !== -1) {
@@ -61,7 +58,6 @@ const urlFetcherPlugin = () => ({
         const contentType = response.headers.get('content-type') || '';
         res.setHeader('Content-Type', 'application/json');
 
-        // 1. Pautan PDF terus -> pulangkan base64 untuk bacaan PDF asli Gemini
         if (contentType.includes('application/pdf') || targetUrl.toLowerCase().endsWith('.pdf')) {
           const arrayBuffer = await response.arrayBuffer();
           const base64 = Buffer.from(arrayBuffer).toString('base64');
@@ -69,7 +65,6 @@ const urlFetcherPlugin = () => ({
           return;
         }
 
-        // 2. Halaman HTML biasa -> pulangkan HTML
         const html = await response.text();
         res.end(JSON.stringify({ ok: response.ok, kind: 'html', html, isScribdEmbed: false }));
       } catch (err) {
@@ -79,6 +74,7 @@ const urlFetcherPlugin = () => ({
     });
   },
 });
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
@@ -93,6 +89,10 @@ export default defineConfig(({ mode }) => {
           headers: {
             Authorization: `Bearer ${env.VITE_CF_API_TOKEN}`,
           },
+        },
+        '/api/tts': {
+          target: 'http://localhost:8000',
+          changeOrigin: true,
         },
       },
     },

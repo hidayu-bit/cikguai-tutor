@@ -1,5 +1,6 @@
 import LandingPage from "./pages/LandingPage";
-import { useState, useEffect, useRef, lazy, Suspense } from 'react'; import './App.css';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import './App.css';
 import { supabase } from './supabaseClient';
 import { toRichText, createShapeId, AssetRecordType } from 'tldraw';
 import 'tldraw/tldraw.css';
@@ -165,7 +166,7 @@ export default function App() {
     };
 
     const payload = {
-      board_snapshot: snapshotJson,
+      board_snapshot: snapshotWithSteps,
       chat_history: latestChatHistory,
       updated_at: new Date().toISOString(),
     };
@@ -339,6 +340,7 @@ export default function App() {
     setCurrentSubtitle('');
     setHasStartedWriting(false);
   };
+
   const handleOpenSavedBoard = async (boardSummary) => {
     if (!boardSummary?.id) return;
 
@@ -662,6 +664,7 @@ export default function App() {
       />
     );
   }
+
   // ==================== PAGE 1: LOGIN / SIGN UP ====================
   if (step === 1) {
     return (
@@ -1279,7 +1282,7 @@ export default function App() {
 
     setSpeakingTutor(selectedTutor);
     try {
-      const res = await fetch('http://localhost:8000/api/tts', {
+      const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1385,7 +1388,7 @@ export default function App() {
 
     setSpeakingTutor(selectedTutor);
     try {
-      const res = await fetch('http://localhost:8000/api/tts', {
+      const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2034,7 +2037,6 @@ export default function App() {
     const ed = editorInstance || boardEditor;
     if (!ed || isWritingRef.current) return;
 
-    // Jika sesi ini dipulihkan dari sidebar atau selepas tukar tutor, pulihkan snapshot sahaja (jangan jana baru)
     if (isRestoredSessionRef.current && !cachedLessonData) {
       const snapshotToRestore = pendingRestoreBoardRef.current;
       if (snapshotToRestore && Object.keys(snapshotToRestore).length > 0) {
@@ -2204,9 +2206,9 @@ export default function App() {
     }
   };
 
-  const handleStudentSubmit = async (e, overrideText = null) => {
+  const handleStudentSubmit = async (e, overrideText = null, options = {}) => {
     if (e && e.preventDefault) e.preventDefault();
-    const reply = (overrideText !== null ? overrideText : studentReply).trim();
+    const reply = String(overrideText ?? studentReply ?? '').trim();
     if (!reply || !boardEditor || isWritingRef.current) return;
     if (isDailyLimitReached) {
       alert(
@@ -2221,7 +2223,7 @@ export default function App() {
     touchStudentActivity(userData?.email);
 
     isWritingRef.current = true;
-    if (overrideText === null) setStudentReply('');
+    if (!overrideText) setStudentReply('');
     const nextTurn = boardTurnCount + 1;
     setBoardTurnCount(nextTurn);
     const nextX = 90 + nextTurn * 560;
@@ -2270,8 +2272,9 @@ export default function App() {
         (userData.email ? userData.email.split('@')[0] : isBM ? 'Pelajar' : 'Student');
 
       const updatedHistory = [...chatHistory, { sender: 'student', text: reply }];
+      const aiInputText = options?.aiPrompt || reply;
       const result = await generateWhiteboardLesson({
-        userMessage: `${reply}\n[Arahan wajib: Panggil nama "${studentCallName}" dalam tutor_speech dan follow_up_question—jangan guna perkataan generik "pelajar".]`,
+        userMessage: `${aiInputText}\n[Arahan wajib: Panggil nama "${studentCallName}" dalam tutor_speech dan follow_up_question—jangan guna perkataan generik "pelajar".]`,
         chatHistory: updatedHistory,
         username: studentCallName,
         gradeLevel: userData.grade_level,
@@ -2281,6 +2284,7 @@ export default function App() {
         lessonTopic,
         attachedFile: attachedFileRef.current,
         attachedUrl: attachedUrlRef.current?.trim() || attachedUrl.trim(),
+        skipImage: Boolean(options?.isHint),
       });
 
       const aiData = result.data;
@@ -2340,13 +2344,27 @@ export default function App() {
     }
   };
 
+  const handleRequestHint = () => {
+    if (!boardEditor || isWritingRef.current || !hasActiveMcq) return;
+    const meta = activeMcqBoxesRef.current?.meta;
+    const questionText = meta?.question || lastLessonDataRef.current?.example_text || '';
+    const optionsText = Array.isArray(meta?.options) ? meta.options.join(' | ') : '';
+
+    const displayMessage = isBM ? 'Beri saya klu 50:50.' : 'Give me a 50:50 hint.';
+    const aiPrompt = isBM
+      ? `Minta klu 50:50! [Soalan Semasa: "${questionText}" | Pilihan MCQ: ${optionsText}]. Jangan tukar soalan, jangan beritahu jawapan betul. Pilih HANYA 2 pilihan salah dalam "eliminated_options" (cth: ["A", "D"]) dan terangkan ringkas kenapa 2 pilihan itu salah dalam "formula_or_rule". Kosongkan "example_text", "mcq_options", dan "image_prompt".`
+      : `50:50 Hint please! [Current Question: "${questionText}" | MCQ Options: ${optionsText}]. Do not change the question and do not reveal the correct answer. Put ONLY 2 wrong option letters in "eliminated_options" (e.g., ["A", "D"]) and briefly explain why they are wrong in "formula_or_rule". Leave "example_text", "mcq_options", and "image_prompt" empty.`;
+
+    handleStudentSubmit(null, displayMessage, { isHint: true, aiPrompt });
+  };
+
   const toggleMicrophone = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       alert(
         isBM
-          ? 'Pelayar anda tidak menyokong pengecaman suara. Sila gunakan Google Chrome atau Microsoft Edge.'
-          : 'Your browser does not support speech recognition. Please use Google Chrome or Microsoft Edge.'
+          ? 'Pelayar anda tidak menyokong pengecaman suara. Sila gunakan Google Chrome atau Edge.'
+          : 'Your browser does not support speech recognition. Please use Google Chrome or Edge.'
       );
       return;
     }
@@ -2358,63 +2376,56 @@ export default function App() {
       return;
     }
 
-    if (window.currentTutorAudio) {
-      window.currentTutorAudio.pause();
-      window.currentTutorAudio = null;
-    }
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    setSpeakingTutor(null);
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = isBM ? 'ms-MY' : 'en-US';
+      recognition.interimResults = true;
+      recognition.continuous = false;
 
-    const recognition = new SpeechRecognition();
-    recognition.lang = userData.preferred_language === 'Bahasa Melayu' ? 'ms-MY' : 'en-US';
-    recognition.interimResults = true;
-    recognition.continuous = true;
+      spokenTextRef.current = '';
+      manualStopRef.current = false;
+      recognitionRef.current = recognition;
 
-    spokenTextRef.current = studentReply ? studentReply.trim() + ' ' : '';
-    manualStopRef.current = false;
+      recognition.onstart = () => {
+        setIsListening(true);
+        setCurrentSubtitle(
+          isBM
+            ? 'Sedang mendengar... Tekan butang Stop untuk hantar.'
+            : 'Listening... Press Stop to send.'
+        );
+      };
 
-    recognition.onstart = () => {
-      setIsListening(true);
-      setCurrentSubtitle(
-        isBM
-          ? 'Sedang mendengar... Tekan butang Stop untuk hantar'
-          : 'Listening... Press Stop to send'
-      );
-    };
-
-    recognition.onresult = (event) => {
-      let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          spokenTextRef.current += transcript + ' ';
-        } else {
-          interim += transcript;
+      recognition.onresult = (event) => {
+        let transcript = '';
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
         }
-      }
-      setStudentReply((spokenTextRef.current + interim).trim());
-    };
+        spokenTextRef.current = transcript.trim();
+        setStudentReply(transcript.trim());
+      };
 
-    recognition.onerror = (event) => {
-      if (event.error !== 'aborted') {
-        console.error('Speech recognition error:', event.error);
-      }
-      setIsListening(false);
-    };
+      recognition.onerror = (event) => {
+        console.warn('Speech recognition error:', event.error);
+        setIsListening(false);
+        setCurrentSubtitle('');
+      };
 
-    recognition.onend = () => {
-      setIsListening(false);
-      const finalSpoken = spokenTextRef.current.trim();
-      if (manualStopRef.current && finalSpoken) {
+      recognition.onend = () => {
+        setIsListening(false);
+        const finalText = (spokenTextRef.current || '').trim();
         spokenTextRef.current = '';
-        manualStopRef.current = false;
-        setStudentReply('');
-        handleStudentSubmit(null, finalSpoken);
-      }
-    };
+        setCurrentSubtitle('');
+        if (finalText) {
+          handleStudentSubmit(null, finalText);
+        }
+      };
 
-    recognitionRef.current = recognition;
-    recognition.start();
+      recognition.start();
+    } catch (err) {
+      console.error('Microphone start error:', err);
+      setIsListening(false);
+      setCurrentSubtitle('');
+    }
   };
 
   const handleExportBoard = async () => {
@@ -2422,183 +2433,28 @@ export default function App() {
     try {
       const shapeIds = [...boardEditor.getCurrentPageShapeIds()];
       if (shapeIds.length === 0) return;
-
       const { blob } = await boardEditor.toImage(shapeIds, {
         format: 'png',
         background: true,
-        padding: 32,
+        padding: 24,
         scale: 2,
       });
-
       const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      const safeTitle = (lessonTopic || 'Nota_CikguAI').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_');
-      link.href = url;
-      link.download = `${safeTitle}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cikguai-${(lessonTopic || 'whiteboard').replace(/\s+/g, '-').toLowerCase()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (err) {
-      console.error('Gagal mengeksport nota papan putih:', err);
+      console.error('Export board error:', err);
     }
   };
 
-  const handleRequestHint = async () => {
-    if (!boardEditor || isWritingRef.current) return;
+  const handleReplayLesson = () => {
+    if (!boardEditor) return;
 
-    const meta = activeMcqBoxesRef.current?.meta;
-    const contextText = meta?.options?.length
-      ? `\n[Soalan Semasa: "${meta.question}" | Pilihan MCQ sebenar: ${meta.options.join(' | ')}]`
-      : '';
-
-    await handleStudentSubmit(
-      null,
-      (isBM
-        ? 'Minta klu 50:50! Rujuk Pilihan MCQ sebenar di bawah, kenal pasti jawapan betul dahulu (JANGAN potong jawapan betul), kemudian potong 2 jawapan yang SALAH dan terangkan mengapa kedua-duanya salah berdasarkan teks sebenar pilihan tersebut.'
-        : '50:50 Hint please! Refer to the exact MCQ options below, identify the correct answer first (DO NOT eliminate it), then eliminate 2 WRONG options and explain why they are wrong using their exact wording.') + contextText
-    );
-  };
-  const rephraseReplaySpeech = (step, index, total) => {
-    const rawSpeech = (step.aiData?.tutor_speech || '').trim();
-    const followUp = (step.aiData?.follow_up_question || '').trim();
-    const takeaway = (step.aiData?.meaning_or_takeaway || '').trim();
-
-    if (isBM) {
-      const openers = [
-        'Baik, mari kita ulang semula dari mula supaya lebih melekat.',
-        'Seterusnya, mari kita teliti semula bahagian kedua ini.',
-        'Sekarang kita masuk pula ke bahagian latihan ini.',
-        'Dan untuk bahagian terakhir ini, mari kita semak semula jawapan dan konsepnya.',
-      ];
-      const opener = openers[index] || `Mari kita imbas kembali bahagian ke-${index + 1} ini.`;
-
-      // Kekalkan penerangan penuh asal cikgu + tambah kesimpulan & soalan
-      const body = rawSpeech || takeaway;
-      const closing =
-        followUp && !body.includes(followUp)
-          ? followUp
-          : index === total - 1
-            ? 'Itulah keseluruhan ulangan nota kita. Ada mana-mana bahagian yang masih kurang jelas?'
-            : '';
-
-      return [opener, body, closing].filter(Boolean).join(' ');
-    }
-
-    const openersEn = [
-      "Alright, let's recap from the very beginning so everything clicks.",
-      "Next, let's revisit this second part together.",
-      "Now let's review this practice question again.",
-      "Finally, let's recap how we solved this last part.",
-    ];
-    const openerEn = openersEn[index] || `Let's review part ${index + 1} again.`;
-    const bodyEn = rawSpeech || takeaway;
-    const closingEn =
-      followUp && !bodyEn.includes(followUp)
-        ? followUp
-        : index === total - 1
-          ? 'That wraps up our recap! Which part would you like to practice next?'
-          : '';
-
-    return [openerEn, bodyEn, closingEn].filter(Boolean).join(' ');
-  };
-
-  const handleReplayLesson = async () => {
-    if (!boardEditor || isWritingRef.current) return;
-    if (window.currentTutorAudio) window.currentTutorAudio.pause();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-
-    let steps = lessonStepsRef.current;
-
-    // Jika sesi lama belum mempunyai _lesson_steps, bina semula langkah daripada chatHistory
-    // dan selamatkan gambar sedia ada di atas kanvas mengikut posisi X lajur
-    if ((!Array.isArray(steps) || steps.length === 0) && Array.isArray(chatHistory)) {
-      const existingShapes = boardEditor.getCurrentPageShapes();
-      const existingImages = existingShapes
-        .filter((s) => s.type === 'image' && s.props?.assetId)
-        .map((s) => {
-          const asset = boardEditor.getAsset(s.props.assetId);
-          return { x: s.x, src: asset?.props?.src || null };
-        })
-        .filter((img) => img.src);
-
-      // Selamatkan cabang peta minda sedia ada di lajur pertama (jika ada)
-      const existingMindmap = existingShapes
-        .filter((s) => s.type === 'text' && s.x < 580 && s.y > 130 && s.y < 360)
-        .map((s) => {
-          const content = s.props?.richText?.content?.[0]?.content?.[0]?.text || '';
-          return content.trim();
-        })
-        .filter((t) => t && t !== lessonTopic);
-
-      const tutorTurns = chatHistory.filter((m) => m.sender === 'tutor');
-      if (tutorTurns.length > 0) {
-        steps = tutorTurns.map((msg, idx) => {
-          const colX = 90 + idx * 540;
-          const bracketMatch = msg.text.match(/^\[Sudah ditulis di papan:\s*(.*?)\]\s*(.*)$/s);
-          const boardPart = bracketMatch ? bracketMatch[1] : '';
-          const speechPart = bracketMatch ? bracketMatch[2] : msg.text;
-          const parts = boardPart.split('|').map((s) => s.trim());
-
-          const exampleText = parts[0] || '';
-          const takeaway = parts[parts.length - 1] || '';
-          const mcqParts = parts.slice(1, -1).map((opt) => opt.replace(/^Pilihan MCQ:\s*/i, '').trim());
-          const matchedImg = existingImages.find((img) => Math.abs(img.x - colX) < 200);
-
-          // Ekstrak ayat soalan terakhir daripada speechPart (jika ada tanda '?')
-          const sentences = speechPart.split(/(?<=[.!?])\s+/);
-          const questionSentence = [...sentences].reverse().find((s) => s.includes('?')) || '';
-
-          return {
-            aiData: {
-              board_title: idx === 0 ? lessonTopic : undefined,
-              mindmap_branches: idx === 0 && existingMindmap.length > 1 ? existingMindmap.slice(0, 6) : undefined,
-              example_text: exampleText,
-              mcq_options: mcqParts.length > 0 ? mcqParts : undefined,
-              imageDataUrl: matchedImg ? matchedImg.src : undefined,
-              meaning_or_takeaway: takeaway,
-              tutor_speech: speechPart,
-              follow_up_question: questionSentence,
-            },
-            x: colX,
-            y: 80,
-            isFirst: idx === 0,
-            qNum: idx + 1,
-          };
-        });
-        lessonStepsRef.current = steps;
-      }
-    }
-
-    // Padam papan dan main semula dari Lajur 1 hingga Lajur terakhir
-    if (Array.isArray(steps) && steps.length > 0) {
-      isWritingRef.current = true;
-      try {
-        const existingIds = Array.from(boardEditor.getCurrentPageShapeIds());
-        if (existingIds.length > 0) boardEditor.deleteShapes(existingIds);
-
-        for (let i = 0; i < steps.length; i++) {
-          const step = steps[i];
-          const variedData = {
-            ...step.aiData,
-            tutor_speech: rephraseReplaySpeech(step, i, steps.length),
-          };
-          await renderLessonToBoard(
-            boardEditor,
-            variedData,
-            step.x,
-            step.y,
-            step.isFirst,
-            step.qNum
-          );
-        }
-      } finally {
-        isWritingRef.current = false;
-      }
-      return;
-    }
-
-    // Sandaran jika papan dipulihkan daripada sejarah lama (tiada steps dalam memori)
     const lastTutorMsg = [...(chatHistory || [])]
       .reverse()
       .find((m) => m.sender === 'tutor');
@@ -2615,8 +2471,8 @@ export default function App() {
     isWritingRef.current = false;
     runWhiteboardSequence(boardEditor, lastLessonDataRef?.current || null);
   };
-  return (
 
+  return (
     <ErrorBoundary name="WhiteboardPage">
       <Suspense
         fallback={
