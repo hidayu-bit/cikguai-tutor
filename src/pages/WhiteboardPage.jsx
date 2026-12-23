@@ -311,6 +311,7 @@ export default function WhiteboardPage({
         >
             <ErrorBoundary name="TldrawCanvas" variant="canvas">
                 <Tldraw
+                    licenseKey={import.meta.env.VITE_TLDRAW_LICENSE_KEY}
                     onMount={(editor) => {
                         setBoardEditor(editor);
                         if (!hasStartedWriting) {
