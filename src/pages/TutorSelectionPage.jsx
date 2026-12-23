@@ -43,7 +43,7 @@ export default function TutorSelectionPage({
                         ? `Helo ${studentName}! Saya Cikgu Ruby! Dah sedia nak kuasai topik hari ini?`
                         : `Hey ${studentName}! I'm Ruby! Ready to ace this topic together?`;
 
-            fetch('http://localhost:8000/api/tts', {
+            fetch(import.meta.env.VITE_TTS_API_URL || '/api/tts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -90,7 +90,7 @@ export default function TutorSelectionPage({
                     : `Hey ${studentName}! I'm Ruby! Ready to ace this topic together?`;
 
         try {
-            const res = await fetch('http://localhost:8000/api/tts', {
+            fetch(import.meta.env.VITE_TTS_API_URL || '/api/tts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

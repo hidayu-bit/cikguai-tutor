@@ -1282,7 +1282,7 @@ export default function App() {
 
     setSpeakingTutor(selectedTutor);
     try {
-      const res = await fetch('/api/tts', {
+      const res = await fetch(import.meta.env.VITE_TTS_API_URL || '/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1388,7 +1388,7 @@ export default function App() {
 
     setSpeakingTutor(selectedTutor);
     try {
-      const res = await fetch('/api/tts', {
+      const res = await fetch(import.meta.env.VITE_TTS_API_URL || '/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
