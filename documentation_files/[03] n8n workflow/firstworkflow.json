@@ -1,0 +1,174 @@
+{
+  "name": "CikguAI - 3-Day Student Inactivity Detection",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 18
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e38a6a70-e5fe-443b-b9dc-894ed11c7046",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\nid,\nusername,\nemail,\nparent_email,\nlast_active_at,\ninactivity_notified,\nEXTRACT(DAY FROM (now() - last_active_at)):: int AS days_inactive \nFROM public.profiles\nWHERE last_active_at < now() - interval '3 days'\nAND inactivity_notified = FALSE\nAND parent_email is NOT NULL\nAND TRIM(parent_email) <> '';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        144,
+        48
+      ],
+      "id": "a20d78d4-1e69-4e81-bc09-e91cb96ac6c9",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "H6dltFECuguvp5X7",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b09e5471-9a6e-45b8-82b8-b8861e87fec1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        368,
+        48
+      ],
+      "id": "f457b37a-7b95-4ac0-b632-7b7c68164c4c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        592,
+        -48
+      ],
+      "id": "11eb0b3e-6369-4bd9-9d40-2902644c6cf1",
+      "name": "Send a message",
+      "webhookId": "2187f7b0-889e-44a0-bb24-0b656e92c45b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "mHgR4yhFEQd1sgIa",
+          "name": "Gmail account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        592,
+        144
+      ],
+      "id": "8562f032-ba12-47e5-800f-fb3a2492dae3",
+      "name": "No Operation, do nothing"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true
+  },
+  "versionId": "e5f40312-17a9-4da3-bf7e-03ab44ec8cdf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "43415e80643b14cd0eb3263b681103e07b0545056ecb80b3d83095ca4abfdf68"
+  },
+  "nodeGroups": [],
+  "id": "l1rfMgRqcBmRGGAO",
+  "tags": []
+}
