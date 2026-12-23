@@ -13,7 +13,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Simpan audio yang sudah dijana dalam memori supaya kali kedua 0 delay
 AUDIO_CACHE: dict[tuple, bytes] = {}
 
 class TTSRequest(BaseModel):
@@ -24,26 +23,32 @@ class TTSRequest(BaseModel):
 
 @app.post("/api/tts")
 async def generate_tts(req: TTSRequest):
-    cache_key = (req.text, req.tutor, req.language, round(req.speed, 2))
+    tutor_clean = req.tutor.strip().lower()
+    lang_clean = req.language.strip().lower()
+
+    is_ruby = "ruby" in tutor_clean
+    is_bm = any(k in lang_clean for k in ["melayu", "bm", "ms", "malay"])
+
+    cache_key = (req.text, is_ruby, is_bm, round(req.speed, 2))
     if cache_key in AUDIO_CACHE:
         return Response(content=AUDIO_CACHE[cache_key], media_type="audio/mpeg")
 
-    is_bm = req.language == "Bahasa Melayu"
     if is_bm:
-        voice = "ms-MY-YasminNeural" if req.tutor == "Ruby" else "ms-MY-OsmanNeural"
-        pitch = "+4Hz" if req.tutor == "Ruby" else "-2Hz"
+        voice = "ms-MY-YasminNeural" if is_ruby else "ms-MY-OsmanNeural"
     else:
-        voice = "en-US-JennyNeural" if req.tutor == "Ruby" else "en-US-GuyNeural"
-        pitch = "+3Hz" if req.tutor == "Ruby" else "-2Hz"
+        voice = "en-US-AriaNeural" if is_ruby else "en-US-GuyNeural"
 
     rate_pct = int(round((req.speed - 1.0) * 100))
     rate_str = f"{rate_pct:+d}%"
+
+    # Log ke Render supaya kita boleh nampak tepat-tepat voice apa yang dipilih
+    print(f"[TTS] tutor={req.tutor!r} lang={req.language!r} -> voice={voice} rate={rate_str}")
 
     communicate = edge_tts.Communicate(
         text=req.text,
         voice=voice,
         rate=rate_str,
-        pitch=pitch
+        pitch="+0Hz"
     )
 
     audio_bytes = b""
