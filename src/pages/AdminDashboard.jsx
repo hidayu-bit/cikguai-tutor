@@ -102,7 +102,7 @@ export default function AdminDashboard({ onLogout }) {
                     background: 'rgba(255, 255, 255, 0.94)',
                     backdropFilter: 'blur(8px)',
                     borderBottom: '1px solid #E2E8F0',
-                    padding: '1.05rem 2.5rem',
+                    padding: '1.05rem clamp(1rem, 4vw, 2.5rem)',
                 }}
             >
                 <div
@@ -199,7 +199,7 @@ export default function AdminDashboard({ onLogout }) {
                     width: '100%',
                     boxSizing: 'border-box',
                     margin: '0 auto',
-                    padding: '1.5rem 2.5rem 2.25rem',
+                    padding: '1.25rem clamp(1rem, 4vw, 2.5rem) 2.25rem',
                 }}
             >
                 {/* 4 Soft Lavender KPI Cards */}
@@ -293,20 +293,24 @@ export default function AdminDashboard({ onLogout }) {
                 <div
                     style={{
                         flex: 1,
-                        display: 'grid',
-                        gridTemplateColumns: 'minmax(270px, 320px) 1fr',
+                        display: 'flex',
+                        flexWrap: 'wrap',
                         gap: '1.25rem',
-                        alignItems: 'start',
+                        alignItems: 'flex-start',
+                        width: '100%',
                     }}
                 >
                     {/* Left Column: Clean Rating Breakdown Card */}
                     <div
                         style={{
+                            flex: '1 1 280px',
+                            maxWidth: '100%',
                             background: '#FFFFFF',
                             borderRadius: '10px',
                             border: '1px solid #E2E8F0',
                             boxShadow: '0 1px 3px rgba(15, 23, 42, 0.03)',
                             padding: '1.35rem',
+                            boxSizing: 'border-box',
                         }}
                     >
                         <div
@@ -415,6 +419,9 @@ export default function AdminDashboard({ onLogout }) {
                     {/* Right Column: Student Feedback Feed with Inline Filter Tabs */}
                     <div
                         style={{
+                            flex: '999 1 320px',
+                            minWidth: 0,
+                            maxWidth: '100%',
                             background: '#FFFFFF',
                             borderRadius: '10px',
                             border: '1px solid #E2E8F0',
@@ -423,6 +430,7 @@ export default function AdminDashboard({ onLogout }) {
                             flexDirection: 'column',
                             overflow: 'hidden',
                             minHeight: '420px',
+                            boxSizing: 'border-box',
                         }}
                     >
                         <div
@@ -458,6 +466,7 @@ export default function AdminDashboard({ onLogout }) {
                                 <div
                                     style={{
                                         display: 'inline-flex',
+                                        flexWrap: 'wrap',
                                         border: '1px solid #E2E8F0',
                                         borderRadius: '8px',
                                         overflow: 'hidden',
