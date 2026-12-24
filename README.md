@@ -1,5 +1,7 @@
 # CikguAI Tutor 
-
+## Live URLs
+- **Frontend (Vercel):** https://cikguaitutorv1.vercel.app
+- **TTS Backend (Render):** https://cikguai-tutor.onrender.com
 An AI-powered interactive whiteboard tutoring web app built for Malaysian primary and secondary students. CikguAI writes step-by-step explanations in natural handwriting on an infinite canvas, highlights key exam clues, supports two-way voice interaction, and notifies parents via n8n if their child is inactive for 3 days.
 
 ## Core Features
