@@ -156,7 +156,7 @@ async function generateIllustrationImage(imagePrompt) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt: fullPrompt }),
-            signal: AbortSignal.timeout(3000),
+            signal: AbortSignal.timeout(12000),
         });
 
         if (res.ok) {
@@ -180,7 +180,7 @@ async function generateIllustrationImage(imagePrompt) {
     try {
         const encoded = encodeURIComponent(fullPrompt);
         const fallbackUrl = `https://image.pollinations.ai/prompt/${encoded}?width=512&height=384&nologo=true&seed=${Math.floor(Math.random() * 10000)}`;
-        const fallbackRes = await fetch(fallbackUrl, { signal: AbortSignal.timeout(3000) });
+        const fallbackRes = await fetch(fallbackUrl, { signal: AbortSignal.timeout(12000) });
         if (fallbackRes.ok) {
             const blob = await fallbackRes.blob();
             if (blob && blob.size > 0) return await blobToDataUrl(blob);
