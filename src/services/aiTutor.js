@@ -35,12 +35,13 @@ function buildSystemPrompt({ username, gradeLevel, preferredLanguage, learningMo
 - Semua medan JSON lalai dalam Bahasa Melayu standard Malaysia (DBP / KSSM), kecuali "image_prompt" (English).
 - Jika pelajar menaip soalan/perbualan jelas dalam English atau 中文, ikut bahasa yang pelajar guna untuk medan penerangan.`
         : isZH
-            ? `DEFAULT LANGUAGE RULE (SIMPLIFIED CHINESE INSTRUCTION + BM CONTENT):
-The student's default preferred language is **Simplified Chinese (中文)**. Follow this field-by-field split:
-- IN CLEAR SIMPLIFIED CHINESE (tailored for Malaysian students): "board_title", "mindmap_branches", "formula_or_rule", "meaning_or_takeaway", "follow_up_question", and "tutor_speech".
-- IN ENGLISH: "image_prompt".
-- IN ACCURATE MALAYSIAN BAHASA MELAYU (DBP/KSSM): "example_text", "mcq_options", and "target_word" (plus any BM grammar terms/words you quote inside explanations, e.g., 'di', 'pada', 'Kata Ganti Nama').
-- If the student clearly writes a question/message in English or Bahasa Melayu, adapt those explanation fields to match the student's language.`
+            ? `CRITICAL DEFAULT LANGUAGE RULE (SIMPLIFIED CHINESE 简体中文):
+The student's selected UI language is **Simplified Chinese (中文)**.
+Even though the entire system prompt above and the topic name (e.g., "${activeTopic}") may be written in Bahasa Melayu, you MUST strictly output the JSON fields as follows:
+- MUST BE IN CLEAR SIMPLIFIED CHINESE (简体中文): "board_title", "mindmap_branches", "formula_or_rule", "meaning_or_takeaway", "follow_up_question", and "tutor_speech". (You may include the BM term in parentheses if helpful, e.g., "词缀 (Imbuhan)").
+- MUST BE IN ENGLISH: "image_prompt".
+- MUST BE IN ACCURATE MALAYSIAN BAHASA MELAYU (DBP/KSSM): "example_text", "mcq_options", and "target_word".
+Do NOT write "tutor_speech" or "mindmap_branches" in Malay unless the student explicitly asks you to switch to Malay.`
             : `DEFAULT LANGUAGE RULE (ENGLISH INSTRUCTION + BM CONTENT):
 The student's default preferred language is **ENGLISH**. Follow this field-by-field split:
 - IN CLEAR ENGLISH: "board_title", "mindmap_branches", "formula_or_rule", "meaning_or_takeaway", "follow_up_question", "tutor_speech", and "image_prompt".
@@ -154,8 +155,7 @@ async function generateIllustrationImage(imagePrompt) {
         .trim()
         .slice(0, 220);
 
-    const fullPrompt = `${cleanPrompt}, clean educational textbook illustration, white background, no text, no words, no labels`;
-
+    const fullPrompt = `${cleanPrompt}, cute 2D flat cartoon illustration, simple children's book art style, bright pastel colors, thick soft outlines, white background, no text, no words, no labels, not realistic, not 3d`;
     const blobToDataUrl = (blob) =>
         new Promise((resolve) => {
             const reader = new FileReader();
@@ -165,7 +165,7 @@ async function generateIllustrationImage(imagePrompt) {
 
     // 1. Cuba Cloudflare FLUX jika proksi /api/cf-image aktif
     try {
-        const res = await fetch('/api/cf-image/@cf/black-forest-labs/flux-1-schnell', {
+        const res = await fetch('/api/cf-image', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt: fullPrompt }),
@@ -397,6 +397,9 @@ export async function generateWhiteboardLesson({
     attachedUrl = '',
     skipImage = false,
 }) {
+    const isBM = preferredLanguage === 'Bahasa Melayu';
+    const isZH = preferredLanguage === '中文';
+
     const systemPrompt = buildSystemPrompt({
         username,
         gradeLevel,
@@ -445,13 +448,20 @@ ARAHAN PENTING:
         : '';
 
     const langReminder = `
-[ADAPTIVE LANGUAGE RULE:
-1. Detect the language of the student's latest input (Bahasa Melayu, English, or Simplified Chinese / 中文).
-2. If the student types or asks a question in English, reply with board_title, mindmap_branches, formula_or_rule, meaning_or_takeaway, follow_up_question, and tutor_speech in ENGLISH.
-3. If the student types or asks a question in Simplified Chinese (中文), reply with those fields in SIMPLIFIED CHINESE (中文) tailored for Malaysian students.
-4. If the student types or asks a question in Bahasa Melayu, reply with those fields in BAHASA MELAYU (DBP/KSSM).
-5. IMPORTANT: Keep "image_prompt" in ENGLISH, and keep "example_text", "mcq_options", and "target_word" in accurate Bahasa Melayu (DBP/KSSM).
-6. If the student's input is just a short BM quiz answer (e.g., "A", "sebiji", "B. buah") or a short BM sentence attempt, stay in ${preferredLanguage}.]`;
+[STRICT OUTPUT LANGUAGE REMINDER — MUST OBEY:
+The student's selected language is: ${preferredLanguage}.
+${isZH
+            ? `- You MUST write "board_title", "mindmap_branches", "formula_or_rule", "meaning_or_takeaway", "follow_up_question", and "tutor_speech" ONLY in Simplified Chinese (简体中文).
+- Do NOT switch to Bahasa Melayu even if the topic name ("${lessonTopic}") or starter prompt is in Malay.
+- Keep "example_text", "mcq_options", and "target_word" in accurate Bahasa Melayu (DBP/KSSM).
+- Keep "image_prompt" in English.`
+            : isBM
+                ? `- Write explanation fields in Bahasa Melayu (DBP/KSSM). Keep "image_prompt" in English.`
+                : `- Write explanation fields ("board_title", "mindmap_branches", "formula_or_rule", "meaning_or_takeaway", "follow_up_question", "tutor_speech") in English.
+- Keep "example_text", "mcq_options", and "target_word" in accurate Bahasa Melayu (DBP/KSSM).
+- Keep "image_prompt" in English.`
+        }
+Only change the explanation language if the student explicitly asks in chat (e.g., "explain in Malay" / "cakap dalam BM").]`;
 
     const userTurnPrompt = `SEJARAH PERBUALAN:\n${historyText || '(Permulaan sesi)'}\n\nINPUT PELAJAR:\n${userMessage}${urlNote}${fileNote}${langReminder}`;
 
