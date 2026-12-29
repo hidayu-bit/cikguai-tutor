@@ -6,6 +6,7 @@ import { toRichText, createShapeId, AssetRecordType } from 'tldraw';
 import 'tldraw/tldraw.css';
 import { generateWhiteboardLesson } from './services/aiTutor';
 import AuthScreen from './Authscreen';
+import TutorLoadingState from './components/TutorLoadingState';
 import { UI_TEXT } from './constants/uiContent';
 import AdminDashboard from './pages/AdminDashboard';
 import OnboardingPage from './pages/OnboardingPage';
@@ -143,6 +144,7 @@ export default function App() {
   const [chatHistory, setChatHistory] = useState([]);
   const [boardTurnCount, setBoardTurnCount] = useState(0);
   const [hasStartedWriting, setHasStartedWriting] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const isWritingRef = useRef(false);
   const [isFollowingTutor, setIsFollowingTutor] = useState(true);
 
@@ -2154,19 +2156,24 @@ export default function App() {
             throw new Error('Offline mode');
           }
 
-          const result = await generateWhiteboardLesson({
-            userMessage: promptMsg,
-            chatHistory: [],
-            username: studentCallName,
-            gradeLevel: userData.grade_level,
-            preferredLanguage: userData.preferred_language,
-            learningMode,
-            tutorName: selectedTutor,
-            lessonTopic: finalTopic,
-            attachedFile: activeFile,
-            attachedUrl: activeUrl,
-          });
-          aiData = result.data;
+          setIsGenerating(true);
+          try {
+            const result = await generateWhiteboardLesson({
+              userMessage: promptMsg,
+              chatHistory: [],
+              username: studentCallName,
+              gradeLevel: userData.grade_level,
+              preferredLanguage: userData.preferred_language,
+              learningMode,
+              tutorName: selectedTutor,
+              lessonTopic: finalTopic,
+              attachedFile: activeFile,
+              attachedUrl: activeUrl,
+            });
+            aiData = result.data;
+          } finally {
+            setIsGenerating(false);
+          }
         }
 
         const firstMcq =
@@ -2302,21 +2309,28 @@ export default function App() {
 
       const updatedHistory = [...chatHistory, { sender: 'student', text: reply }];
       const aiInputText = options?.aiPrompt || reply;
-      const result = await generateWhiteboardLesson({
-        userMessage: `${aiInputText}\n[Arahan wajib: Panggil nama "${studentCallName}" dalam tutor_speech dan follow_up_question—jangan guna perkataan generik "pelajar".]`,
-        chatHistory: updatedHistory,
-        username: studentCallName,
-        gradeLevel: userData.grade_level,
-        preferredLanguage: userData.preferred_language,
-        learningMode,
-        tutorName: selectedTutor,
-        lessonTopic,
-        attachedFile: attachedFileRef.current,
-        attachedUrl: attachedUrlRef.current?.trim() || attachedUrl.trim(),
-        skipImage: Boolean(options?.isHint),
-      });
 
-      const aiData = result.data;
+      setIsGenerating(true);
+      let aiData;
+      try {
+        const result = await generateWhiteboardLesson({
+          userMessage: `${aiInputText}\n[Arahan wajib: Panggil nama "${studentCallName}" dalam tutor_speech dan follow_up_question—jangan guna perkataan generik "pelajar".]`,
+          chatHistory: updatedHistory,
+          username: studentCallName,
+          gradeLevel: userData.grade_level,
+          preferredLanguage: userData.preferred_language,
+          learningMode,
+          tutorName: selectedTutor,
+          lessonTopic,
+          attachedFile: attachedFileRef.current,
+          attachedUrl: attachedUrlRef.current?.trim() || attachedUrl.trim(),
+          skipImage: Boolean(options?.isHint),
+        });
+        aiData = result.data;
+      } finally {
+        setIsGenerating(false);
+      }
+
       lastLessonDataRef.current = aiData;
       const nextMcq =
         Array.isArray(aiData.mcq_options) && aiData.mcq_options.length > 0
@@ -2544,79 +2558,101 @@ export default function App() {
           </div>
         }
       >
-        <WhiteboardPage
-          t={t}
-          lang={lang}
-          isBM={isBM}
-          isZH={isZH}
-          userData={userData}
-          selectedTutor={selectedTutor}
-          speakingTutor={speakingTutor}
-          lessonIntroPhase={lessonIntroPhase}
-          setLessonIntroPhase={setLessonIntroPhase}
-          setHasStartedWriting={setHasStartedWriting}
-          hasStartedWriting={hasStartedWriting}
-          boardEditor={boardEditor}
-          setBoardEditor={setBoardEditor}
-          runWhiteboardSequence={runWhiteboardSequence}
-          penPos={penPos}
-          onBackToTopics={() => {
-            if (window.currentTutorAudio) window.currentTutorAudio.pause();
-            setSpeakingTutor(null);
-            navigateToStep(6);
-          }}
-          showFeedbackModal={showFeedbackModal}
-          setShowFeedbackModal={setShowFeedbackModal}
-          isFreePlan={isFreePlan}
-          remainingFreeSeconds={remainingFreeSeconds}
-          onUpgradePlan={() => navigateToStep(5)}
-          showDownloadMenu={showDownloadMenu}
-          setShowDownloadMenu={setShowDownloadMenu}
-          handleExportBoard={handleExportBoard}
-          handleExportWorksheetPDF={handleExportWorksheetPDF}
-          sessionNotes={sessionNotes}
-          isWritingRef={isWritingRef}
-          updateAndSave={updateAndSave}
-          showProfileMenu={showProfileMenu}
-          setShowProfileMenu={setShowProfileMenu}
-          openSettings={openSettings}
-          onLogout={handleResetDemo}
-          showTranscript={showTranscript}
-          setShowTranscript={setShowTranscript}
-          chatHistory={chatHistory}
-          currentSubtitle={currentSubtitle}
-          onSwitchTutor={() => {
-            if (window.currentTutorAudio) window.currentTutorAudio.pause();
-            setSpeakingTutor(null);
-            if (boardEditor) {
-              const snap = extractBoardSnapshotJson(boardEditor);
-              if (snap) {
-                pendingRestoreBoardRef.current = snap;
-                isRestoredSessionRef.current = true;
+        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+          <WhiteboardPage
+            t={t}
+            lang={lang}
+            isBM={isBM}
+            isZH={isZH}
+            userData={userData}
+            selectedTutor={selectedTutor}
+            speakingTutor={speakingTutor}
+            lessonIntroPhase={lessonIntroPhase}
+            setLessonIntroPhase={setLessonIntroPhase}
+            setHasStartedWriting={setHasStartedWriting}
+            hasStartedWriting={hasStartedWriting}
+            boardEditor={boardEditor}
+            setBoardEditor={setBoardEditor}
+            runWhiteboardSequence={runWhiteboardSequence}
+            penPos={penPos}
+            onBackToTopics={() => {
+              if (window.currentTutorAudio) window.currentTutorAudio.pause();
+              setSpeakingTutor(null);
+              navigateToStep(6);
+            }}
+            showFeedbackModal={showFeedbackModal}
+            setShowFeedbackModal={setShowFeedbackModal}
+            isFreePlan={isFreePlan}
+            remainingFreeSeconds={remainingFreeSeconds}
+            onUpgradePlan={() => navigateToStep(5)}
+            showDownloadMenu={showDownloadMenu}
+            setShowDownloadMenu={setShowDownloadMenu}
+            handleExportBoard={handleExportBoard}
+            handleExportWorksheetPDF={handleExportWorksheetPDF}
+            sessionNotes={sessionNotes}
+            isWritingRef={isWritingRef}
+            updateAndSave={updateAndSave}
+            showProfileMenu={showProfileMenu}
+            setShowProfileMenu={setShowProfileMenu}
+            openSettings={openSettings}
+            onLogout={handleResetDemo}
+            showTranscript={showTranscript}
+            setShowTranscript={setShowTranscript}
+            chatHistory={chatHistory}
+            currentSubtitle={currentSubtitle}
+            onSwitchTutor={() => {
+              if (window.currentTutorAudio) window.currentTutorAudio.pause();
+              setSpeakingTutor(null);
+              if (boardEditor) {
+                const snap = extractBoardSnapshotJson(boardEditor);
+                if (snap) {
+                  pendingRestoreBoardRef.current = snap;
+                  isRestoredSessionRef.current = true;
+                }
               }
-            }
-            setHasStartedWriting(false);
-            navigateToStep(7);
-          }}
-          isFollowingTutor={isFollowingTutor}
-          setIsFollowingTutor={setIsFollowingTutor}
-          isMuted={isMuted}
-          setIsMuted={setIsMuted}
-          handleStudentSubmit={handleStudentSubmit}
-          toggleMicrophone={toggleMicrophone}
-          isListening={isListening}
-          studentReply={studentReply}
-          setStudentReply={setStudentReply}
-          hasActiveMcq={hasActiveMcq}
-          handleRequestHint={handleRequestHint}
-          isSettingsOpen={isSettingsOpen}
-          setIsSettingsOpen={setIsSettingsOpen}
-          settingsDraft={settingsDraft}
-          setSettingsDraft={setSettingsDraft}
-          handleSaveSettings={handleSaveSettings}
-          lastLessonDataRef={lastLessonDataRef}
-          onReplayLesson={handleReplayLesson}
-        />
+              setHasStartedWriting(false);
+              navigateToStep(7);
+            }}
+            isFollowingTutor={isFollowingTutor}
+            setIsFollowingTutor={setIsFollowingTutor}
+            isMuted={isMuted}
+            setIsMuted={setIsMuted}
+            handleStudentSubmit={handleStudentSubmit}
+            toggleMicrophone={toggleMicrophone}
+            isListening={isListening}
+            studentReply={studentReply}
+            setStudentReply={setStudentReply}
+            hasActiveMcq={hasActiveMcq}
+            handleRequestHint={handleRequestHint}
+            isSettingsOpen={isSettingsOpen}
+            setIsSettingsOpen={setIsSettingsOpen}
+            settingsDraft={settingsDraft}
+            setSettingsDraft={setSettingsDraft}
+            handleSaveSettings={handleSaveSettings}
+            lastLessonDataRef={lastLessonDataRef}
+            onReplayLesson={handleReplayLesson}
+          />
+
+          {isGenerating && (
+            <div
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 50,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(248, 247, 244, 0.85)',
+                backdropFilter: 'blur(2px)',
+              }}
+            >
+              <TutorLoadingState
+                preferredLanguage={userData.preferred_language}
+                tutorName={selectedTutor}
+              />
+            </div>
+          )}
+        </div>
       </Suspense>
     </ErrorBoundary>
   );
