@@ -58,12 +58,16 @@ export default function SettingsModal({
                         <h4>
                             {t.learnHeading?.includes('Apa')
                                 ? 'E-mel Ibu Bapa / Penjaga'
-                                : 'Parent / Guardian Email'}
+                                : t.learnHeading?.includes('想学')
+                                    ? '家长 / 监护人电子邮件'
+                                    : 'Parent / Guardian Email'}
                         </h4>
                         <p>
                             {t.learnHeading?.includes('Apa')
                                 ? 'Untuk laporan kemajuan mingguan & peringatan belajar (pilihan)'
-                                : 'For weekly progress reports & study reminders (optional)'}
+                                : t.learnHeading?.includes('想学')
+                                    ? '用于每周学习进度报告和学习提醒（可选）'
+                                    : 'For weekly progress reports & study reminders (optional)'}
                         </p>
                     </div>
                     <input
@@ -72,7 +76,9 @@ export default function SettingsModal({
                         placeholder={
                             t.learnHeading?.includes('Apa')
                                 ? 'cth: ibu.bapa@email.com'
-                                : 'e.g. parent@email.com'
+                                : t.learnHeading?.includes('想学')
+                                    ? '例如：parent@email.com'
+                                    : 'e.g. parent@email.com'
                         }
                         value={settingsDraft.parent_email || ''}
                         onChange={(e) => setSettingsDraft({ ...settingsDraft, parent_email: e.target.value })}
@@ -112,6 +118,7 @@ export default function SettingsModal({
                     >
                         <option value="Bahasa Melayu">Bahasa Melayu</option>
                         <option value="English">English</option>
+                        <option value="中文">中文 (Bahasa Cina)</option>
                     </select>
                 </div>
 

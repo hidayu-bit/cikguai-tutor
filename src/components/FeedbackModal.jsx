@@ -1,13 +1,47 @@
 import { useState } from 'react';
 import { supabase } from '../supabaseClient';
 
-export default function FeedbackModal({ isOpen, onClose, userData, isBM }) {
+const FEEDBACK_TEXT = {
+    English: {
+        title: 'Share your feedback',
+        subtitle: 'Rate your CikguAI session and let us know what we can improve.',
+        success: 'Thank you for your feedback!',
+        placeholder: 'Describe your issue, question, or suggestion...',
+        submit: 'Submit',
+        submitting: 'Submitting...',
+        error: 'Failed to send feedback. Please try again.',
+    },
+    'Bahasa Melayu': {
+        title: 'Bagaimana pengalaman anda?',
+        subtitle: 'Nilaikan sesi CikguAI anda dan kongsi cadangan anda.',
+        success: 'Terima kasih atas maklum balas anda!',
+        placeholder: 'Terangkan cadangan, isu, atau maklum balas anda...',
+        submit: 'Hantar',
+        submitting: 'Menghantar...',
+        error: 'Gagal menghantar maklum balas. Sila cuba lagi.',
+    },
+    '中文': {
+        title: '分享你的反馈',
+        subtitle: '为你的 CikguAI 学习体验评分，并告诉我们哪里可以改进。',
+        success: '感谢你的反馈！',
+        placeholder: '请描述你的建议、问题或反馈...',
+        submit: '提交',
+        submitting: '提交中...',
+        error: '提交反馈失败，请重试。',
+    },
+};
+
+export default function FeedbackModal({ isOpen, onClose, userData, isBM, lang }) {
     const [feedbackRating, setFeedbackRating] = useState(5);
     const [feedbackComment, setFeedbackComment] = useState('');
     const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
     const [feedbackSentSuccess, setFeedbackSentSuccess] = useState(false);
 
     if (!isOpen) return null;
+
+    // Supports new `lang` prop while staying backwards-compatible with `isBM`
+    const activeLang = lang || userData?.preferred_language || (isBM ? 'Bahasa Melayu' : 'English');
+    const txt = FEEDBACK_TEXT[activeLang] || FEEDBACK_TEXT.English;
 
     const handleSubmitFeedback = async (e) => {
         e.preventDefault();
@@ -35,7 +69,7 @@ export default function FeedbackModal({ isOpen, onClose, userData, isBM }) {
             }, 1400);
         } catch (err) {
             console.error('Error submitting feedback:', err);
-            alert(isBM ? 'Gagal menghantar maklum balas. Sila cuba lagi.' : 'Failed to send feedback. Please try again.');
+            alert(txt.error);
         } finally {
             setFeedbackSubmitting(false);
         }
@@ -85,12 +119,10 @@ export default function FeedbackModal({ isOpen, onClose, userData, isBM }) {
                 </button>
 
                 <h2 style={{ margin: '0 0 0.35rem 0', fontSize: '1.25rem', fontWeight: 800, color: '#1E2433' }}>
-                    {isBM ? 'Bagaimana pengalaman anda?' : 'Share your feedback'}
+                    {txt.title}
                 </h2>
                 <p style={{ margin: '0 0 1.1rem 0', fontSize: '0.86rem', color: '#64748B' }}>
-                    {isBM
-                        ? 'Nilaikan sesi CikguAI anda dan kongsi cadangan anda.'
-                        : 'Rate your CikguAI session and let us know what we can improve.'}
+                    {txt.subtitle}
                 </p>
 
                 {feedbackSentSuccess ? (
@@ -106,7 +138,7 @@ export default function FeedbackModal({ isOpen, onClose, userData, isBM }) {
                             fontSize: '0.92rem',
                         }}
                     >
-                        {isBM ? 'Terima kasih atas maklum balas anda!' : 'Thank you for your feedback!'}
+                        {txt.success}
                     </div>
                 ) : (
                     <form onSubmit={handleSubmitFeedback}>
@@ -152,11 +184,7 @@ export default function FeedbackModal({ isOpen, onClose, userData, isBM }) {
                             rows={4}
                             value={feedbackComment}
                             onChange={(e) => setFeedbackComment(e.target.value)}
-                            placeholder={
-                                isBM
-                                    ? 'Terangkan cadangan, isu, atau maklum balas anda...'
-                                    : 'Describe your issue, question, or suggestion...'
-                            }
+                            placeholder={txt.placeholder}
                             style={{
                                 width: '100%',
                                 borderRadius: '8px',
@@ -187,9 +215,7 @@ export default function FeedbackModal({ isOpen, onClose, userData, isBM }) {
                                     opacity: feedbackSubmitting ? 0.7 : 1,
                                 }}
                             >
-                                {feedbackSubmitting
-                                    ? isBM ? 'Menghantar...' : 'Submitting...'
-                                    : isBM ? 'Hantar' : 'Submit'}
+                                {feedbackSubmitting ? txt.submitting : txt.submit}
                             </button>
                         </div>
                     </form>

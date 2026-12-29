@@ -24,7 +24,9 @@ const VolumeOffIcon = ({ size = 18, color = 'currentColor' }) => (
 
 export default function WhiteboardPage({
     t,
+    lang,
     isBM,
+    isZH,
     userData,
     selectedTutor,
     speakingTutor,
@@ -78,6 +80,9 @@ export default function WhiteboardPage({
     onReplayLesson,
 }) {
     const studentAnimal = getStudentAnimalAvatar(userData?.email);
+    const activeLang = lang || userData?.preferred_language || (isBM ? 'Bahasa Melayu' : isZH ? '中文' : 'English');
+    const zhMode = isZH || activeLang === '中文';
+    const nextLanguage = isBM ? 'English' : zhMode ? 'Bahasa Melayu' : '中文';
 
     // FASA 1: Welcome Screen
     if (lessonIntroPhase === 'welcome') {
@@ -109,10 +114,16 @@ export default function WhiteboardPage({
                     <h2 style={{ fontSize: '1.55rem', fontWeight: 800, color: '#1E2433', marginBottom: '0.45rem', lineHeight: 1.3 }}>
                         {isBM
                             ? 'Selamat datang ke kelas pertama CikguAI anda!'
-                            : 'Welcome to your first CikguAI tutoring lesson!'}
+                            : zhMode
+                                ? '欢迎来到你的第一节 CikguAI 辅导课！'
+                                : 'Welcome to your first CikguAI tutoring lesson!'}
                     </h2>
                     <p style={{ color: '#64748B', fontSize: '0.95rem', marginBottom: '1.75rem' }}>
-                        {isBM ? 'Mari kita buat persediaan ringkas' : "Let's quickly set you up"}
+                        {isBM
+                            ? 'Mari kita buat persediaan ringkas'
+                            : zhMode
+                                ? '让我们快速完成设置'
+                                : "Let's quickly set you up"}
                     </p>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', textAlign: 'left', marginBottom: '2rem' }}>
@@ -144,12 +155,14 @@ export default function WhiteboardPage({
                             </div>
                             <div>
                                 <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1E2433' }}>
-                                    {isBM ? 'Hidupkan bunyi anda' : 'Turn your volume on'}
+                                    {isBM ? 'Hidupkan bunyi anda' : zhMode ? '打开音量' : 'Turn your volume on'}
                                 </div>
                                 <div style={{ fontSize: '0.83rem', color: '#64748B' }}>
                                     {isBM
                                         ? 'Nyahsenyap pembesar suara untuk mendengar suara cikgu'
-                                        : 'Unmute your speakers to hear the tutor'}
+                                        : zhMode
+                                            ? '取消静音扬声器以收听导师讲解'
+                                            : 'Unmute your speakers to hear the tutor'}
                                 </div>
                             </div>
                         </div>
@@ -184,12 +197,14 @@ export default function WhiteboardPage({
                             </div>
                             <div>
                                 <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1E2433' }}>
-                                    {isBM ? 'Tanya soalan bila-bila masa' : 'Ask questions anytime'}
+                                    {isBM ? 'Tanya soalan bila-bila masa' : zhMode ? '随时提问' : 'Ask questions anytime'}
                                 </div>
                                 <div style={{ fontSize: '0.83rem', color: '#64748B' }}>
                                     {isBM
                                         ? 'Cikgu akan menyesuaikan cara mengajar mengikut gaya anda'
-                                        : 'The tutor adapts to your learning style'}
+                                        : zhMode
+                                            ? '导师会根据你的学习方式进行调整'
+                                            : 'The tutor adapts to your learning style'}
                                 </div>
                             </div>
                         </div>
@@ -201,7 +216,7 @@ export default function WhiteboardPage({
                         style={{ width: '100%', borderRadius: '8px' }}
                         onClick={() => setLessonIntroPhase('volume')}
                     >
-                        {isBM ? 'Jom Mula' : "Let's Start"}
+                        {isBM ? 'Jom Mula' : zhMode ? '开始上课' : "Let's Start"}
                     </button>
                 </div>
             </div>
@@ -235,12 +250,14 @@ export default function WhiteboardPage({
                     }}
                 >
                     <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1E2433', margin: '0 0 0.4rem' }}>
-                        {isBM ? 'Hidupkan bunyi anda' : 'Turn your volume on'}
+                        {isBM ? 'Hidupkan bunyi anda' : zhMode ? '打开音量' : 'Turn your volume on'}
                     </h3>
                     <p style={{ fontSize: '0.88rem', color: '#64748B', margin: '0 0 1.75rem' }}>
                         {isBM
                             ? 'Nyahsenyap pembesar suara untuk mendengar suara cikgu'
-                            : 'Unmute your speakers to hear the tutor'}
+                            : zhMode
+                                ? '取消静音扬声器以收听导师讲解'
+                                : 'Unmute your speakers to hear the tutor'}
                     </p>
 
                     <div
@@ -296,7 +313,7 @@ export default function WhiteboardPage({
                             setLessonIntroPhase('board');
                         }}
                     >
-                        {isBM ? 'Selesai' : 'Done'}
+                        {isBM ? 'Selesai' : zhMode ? '完成' : 'Done'}
                     </button>
                 </div>
             </div>
@@ -358,7 +375,7 @@ export default function WhiteboardPage({
                 <button
                     type="button"
                     className="cikguai-circle-btn"
-                    title={isBM ? 'Tukar Topik' : 'Back to Topics'}
+                    title={isBM ? 'Tukar Topik' : zhMode ? '返回主题' : 'Back to Topics'}
                     onClick={onBackToTopics}
                     style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                 >
@@ -374,6 +391,7 @@ export default function WhiteboardPage({
                 onClose={() => setShowFeedbackModal(false)}
                 userData={userData}
                 isBM={isBM}
+                lang={activeLang}
             />
 
             {/* Bucu Kanan Atas */}
@@ -394,7 +412,13 @@ export default function WhiteboardPage({
                     <button
                         type="button"
                         onClick={onUpgradePlan}
-                        title={isBM ? 'Had percuma 60 minit sehari — Klik untuk naik taraf' : 'Free 60 min/day limit — Click to upgrade'}
+                        title={
+                            isBM
+                                ? 'Had percuma 60 minit sehari — Klik untuk naik taraf'
+                                : zhMode
+                                    ? '免费版每日限 60 分钟 — 点击升级'
+                                    : 'Free 60 min/day limit — Click to upgrade'
+                        }
                         style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -417,7 +441,8 @@ export default function WhiteboardPage({
                             <polyline points="12 6 12 12 16 14" />
                         </svg>
                         <span>
-                            {Math.ceil(remainingFreeSeconds / 60)} {isBM ? 'min baki' : 'min left'}
+                            {Math.ceil(remainingFreeSeconds / 60)}{' '}
+                            {isBM ? 'min baki' : zhMode ? '分钟剩余' : 'min left'}
                         </span>
                     </button>
                 )}
@@ -426,7 +451,7 @@ export default function WhiteboardPage({
                     <button
                         type="button"
                         className="cikguai-circle-btn"
-                        title={isBM ? 'Muat Turun Nota' : 'Export Notes'}
+                        title={isBM ? 'Muat Turun Nota' : zhMode ? '导出笔记' : 'Export Notes'}
                         onClick={() => setShowDownloadMenu((prev) => !prev)}
                         style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                     >
@@ -484,7 +509,9 @@ export default function WhiteboardPage({
                                     <circle cx="8.5" cy="8.5" r="1.5" />
                                     <polyline points="21 15 16 10 5 21" />
                                 </svg>
-                                <span>{isBM ? 'Simpan Papan (PNG)' : 'Save Board (PNG)'}</span>
+                                <span>
+                                    {isBM ? 'Simpan Papan (PNG)' : zhMode ? '保存白板 (PNG)' : 'Save Board (PNG)'}
+                                </span>
                             </button>
 
                             <button
@@ -520,7 +547,9 @@ export default function WhiteboardPage({
                                     <line x1="16" y1="13" x2="8" y2="13" />
                                     <line x1="16" y1="17" x2="8" y2="17" />
                                 </svg>
-                                <span>{isBM ? 'Lembaran Kerja (PDF)' : 'Worksheet (PDF)'}</span>
+                                <span>
+                                    {isBM ? 'Lembaran Kerja (PDF)' : zhMode ? '练习纸 (PDF)' : 'Worksheet (PDF)'}
+                                </span>
                             </button>
                         </div>
                     )}
@@ -529,7 +558,7 @@ export default function WhiteboardPage({
                 <button
                     type="button"
                     className="cikguai-circle-btn"
-                    title={isBM ? 'Ulang Kuliah' : 'Replay Lesson'}
+                    title={isBM ? 'Ulang Kuliah' : zhMode ? '重播课程' : 'Replay Lesson'}
                     onClick={() => {
                         if (typeof onReplayLesson === 'function') {
                             onReplayLesson();
@@ -547,13 +576,14 @@ export default function WhiteboardPage({
                     type="button"
                     className="cikguai-circle-btn"
                     style={{ width: 'auto', padding: '0 8px', fontSize: '0.75rem', fontWeight: 700 }}
+                    title="Switch Language / Tukar Bahasa / 切换语言"
                     onClick={() =>
                         updateAndSave({
-                            preferred_language: isBM ? 'English' : 'Bahasa Melayu',
+                            preferred_language: nextLanguage,
                         })
                     }
                 >
-                    {isBM ? 'BM' : 'EN'}
+                    {isBM ? 'BM' : zhMode ? '中文' : 'EN'}
                 </button>
 
                 <div style={{ position: 'relative', display: 'inline-block', marginLeft: '4px' }}>
@@ -651,7 +681,7 @@ export default function WhiteboardPage({
                                     <circle cx="12" cy="12" r="3" />
                                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
                                 </svg>
-                                <span>{isBM ? 'Tetapan' : 'Settings'}</span>
+                                <span>{isBM ? 'Tetapan' : zhMode ? '设置' : 'Settings'}</span>
                             </button>
 
                             <button
@@ -683,7 +713,7 @@ export default function WhiteboardPage({
                                     <line x1="9" y1="9" x2="15" y2="9" />
                                     <line x1="9" y1="13" x2="13" y2="13" />
                                 </svg>
-                                <span>{isBM ? 'Hantar Maklum Balas' : 'Send Feedback'}</span>
+                                <span>{isBM ? 'Hantar Maklum Balas' : zhMode ? '发送反馈' : 'Send Feedback'}</span>
                             </button>
 
                             <div style={{ height: '1px', background: '#EFECE6', margin: '2px 0' }} />
@@ -717,7 +747,7 @@ export default function WhiteboardPage({
                                     <polyline points="16 17 21 12 16 7" />
                                     <line x1="21" y1="12" x2="9" y2="12" />
                                 </svg>
-                                <span>{isBM ? 'Log Keluar' : 'Log out'}</span>
+                                <span>{isBM ? 'Log Keluar' : zhMode ? '退出登录' : 'Log out'}</span>
                             </button>
                         </div>
                     )}
@@ -729,7 +759,7 @@ export default function WhiteboardPage({
                 <div className="wb-transcript-panel">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <strong style={{ fontSize: '0.85rem', color: '#1E2433' }}>
-                            {isBM ? 'Transkrip Cikgu' : 'Tutor Transcript'}
+                            {isBM ? 'Transkrip Cikgu' : zhMode ? '导师讲解记录' : 'Tutor Transcript'}
                         </strong>
                         <button
                             type="button"
@@ -765,7 +795,12 @@ export default function WhiteboardPage({
                             })
                     ) : (
                         <p style={{ margin: 0, fontSize: '0.8rem', color: '#334155', lineHeight: 1.45 }}>
-                            {currentSubtitle || (isBM ? 'Menunggu penerangan Cikgu..' : 'Waiting for tutor explanation...')}
+                            {currentSubtitle ||
+                                (isBM
+                                    ? 'Menunggu penerangan Cikgu..'
+                                    : zhMode
+                                        ? '正在等待导师讲解...'
+                                        : 'Waiting for tutor explanation...')}
                         </p>
                     )}
                 </div>
@@ -786,7 +821,7 @@ export default function WhiteboardPage({
                 <div className="wb-tutor-controls">
                     <div
                         onClick={onSwitchTutor}
-                        title={isBM ? 'Tukar Tutor' : 'Switch Tutor'}
+                        title={isBM ? 'Tukar Tutor' : zhMode ? '更换导师' : 'Switch Tutor'}
                         style={{
                             width: '46px',
                             height: '46px',
@@ -834,8 +869,16 @@ export default function WhiteboardPage({
                             className="cikguai-circle-btn"
                             title={
                                 isFollowingTutor
-                                    ? isBM ? 'Mengikuti cikgu (Aktif)' : 'Following tutor (On)'
-                                    : isBM ? 'Ikut tulisan cikgu' : 'Follow tutor'
+                                    ? isBM
+                                        ? 'Mengikuti cikgu (Aktif)'
+                                        : zhMode
+                                            ? '跟随导师（已开启）'
+                                            : 'Following tutor (On)'
+                                    : isBM
+                                        ? 'Ikut tulisan cikgu'
+                                        : zhMode
+                                            ? '跟随导师'
+                                            : 'Follow tutor'
                             }
                             onClick={() => {
                                 const nextState = !isFollowingTutor;
@@ -866,7 +909,7 @@ export default function WhiteboardPage({
                         <button
                             type="button"
                             className="cikguai-circle-btn"
-                            title={isBM ? 'Transkrip' : 'Transcript'}
+                            title={isBM ? 'Transkrip' : zhMode ? '文字记录' : 'Transcript'}
                             onClick={() => setShowTranscript((prev) => !prev)}
                             style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         >
@@ -880,7 +923,7 @@ export default function WhiteboardPage({
                         <button
                             type="button"
                             className="cikguai-circle-btn"
-                            title={isBM ? 'Jeda / Main Semula' : 'Pause / Replay'}
+                            title={isBM ? 'Jeda / Main Semula' : zhMode ? '暂停 / 重播' : 'Pause / Replay'}
                             onClick={() => {
                                 const audio = window.currentTutorAudio;
                                 if (!audio) return;
@@ -911,7 +954,7 @@ export default function WhiteboardPage({
                         <button
                             type="button"
                             className="cikguai-circle-btn"
-                            title={isBM ? 'Bisu Suara' : 'Mute'}
+                            title={isBM ? 'Bisu Suara' : zhMode ? '静音' : 'Mute'}
                             onClick={() => {
                                 setIsMuted((m) => !m);
                                 if (window.currentTutorAudio) window.currentTutorAudio.pause();
@@ -934,7 +977,9 @@ export default function WhiteboardPage({
                         <div className="wb-quick-replies">
                             {(isBM
                                 ? ['Faham, teruskan', 'Beri contoh lain', 'Ulang semula']
-                                : ['Understood, continue', 'Give another example', 'Repeat that']
+                                : zhMode
+                                    ? ['明白了，请继续', '再举一个例子', '请重复一遍']
+                                    : ['Understood, continue', 'Give another example', 'Repeat that']
                             ).map((chipText) => (
                                 <button
                                     key={chipText}
@@ -967,8 +1012,16 @@ export default function WhiteboardPage({
                             }}
                             title={
                                 isListening
-                                    ? isBM ? 'Berhenti mendengar' : 'Stop listening'
-                                    : isBM ? 'Tekan untuk bercakap' : 'Click to speak'
+                                    ? isBM
+                                        ? 'Berhenti mendengar'
+                                        : zhMode
+                                            ? '停止聆听'
+                                            : 'Stop listening'
+                                    : isBM
+                                        ? 'Tekan untuk bercakap'
+                                        : zhMode
+                                            ? '点击说话'
+                                            : 'Click to speak'
                             }
                         >
                             {isListening ? (
@@ -994,13 +1047,25 @@ export default function WhiteboardPage({
                                 className="wb-reply-input"
                                 value={studentReply}
                                 onChange={(e) => setStudentReply(e.target.value)}
-                                placeholder={isBM ? 'Taip jawapan atau soalan...' : 'Type your answer or question...'}
+                                placeholder={
+                                    isBM
+                                        ? 'Taip jawapan atau soalan...'
+                                        : zhMode
+                                            ? '输入你的答案或问题...'
+                                            : 'Type your answer or question...'
+                                }
                             />
                             {hasActiveMcq && (
                                 <button
                                     type="button"
                                     onClick={handleRequestHint}
-                                    title={isBM ? 'Minta Klu 50:50 (Potong 2 Jawapan Salah)' : '50:50 Hint (Eliminate 2 Wrong Options)'}
+                                    title={
+                                        isBM
+                                            ? 'Minta Klu 50:50 (Potong 2 Jawapan Salah)'
+                                            : zhMode
+                                                ? '请求 50:50 提示（排除 2 个错误选项）'
+                                                : '50:50 Hint (Eliminate 2 Wrong Options)'
+                                    }
                                     style={{
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -1021,7 +1086,7 @@ export default function WhiteboardPage({
                                         <path d="M10 22h4" />
                                         <path d="M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.3h6c0-1 .3-1.8 1-2.3A7 7 0 0 0 12 2z" />
                                     </svg>
-                                    {isBM ? 'Klu' : 'Hint'}
+                                    {isBM ? 'Klu' : zhMode ? '提示' : 'Hint'}
                                 </button>
                             )}
                             <button
@@ -1036,7 +1101,7 @@ export default function WhiteboardPage({
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                 }}
-                                title={isBM ? 'Hantar' : 'Send'}
+                                title={isBM ? 'Hantar' : zhMode ? '发送' : 'Send'}
                             >
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                                     <line x1="5" y1="12" x2="19" y2="12" />
@@ -1061,7 +1126,7 @@ export default function WhiteboardPage({
                 }}
                 onLogout={onLogout}
             />
-            <WhiteboardTutorial isBM={isBM} />
+            <WhiteboardTutorial isBM={isBM} lang={activeLang} />
         </div>
     );
 }
