@@ -2112,10 +2112,14 @@ export default function App() {
         cachedLessonData
           ? isBM
             ? `Mengulang semula nota ${lessonTopic}...`
-            : `Replaying notes for ${lessonTopic}...`
+            : isZH
+              ? `正在重播「${lessonTopic}」的笔记……`
+              : `Replaying notes for ${lessonTopic}...`
           : isBM
             ? `Cikgu ${selectedTutor} sedang menyediakan nota ${lessonTopic}...`
-            : `Tutor ${selectedTutor} is preparing notes for ${lessonTopic}...`
+            : isZH
+              ? `${selectedTutor} 老师正在准备「${lessonTopic}」的笔记……`
+              : `Tutor ${selectedTutor} is preparing notes for ${lessonTopic}...`
       );
 
       try {
@@ -2151,7 +2155,9 @@ export default function App() {
             setCurrentSubtitle(
               isBM
                 ? 'Tiada sambungan internet. Memaparkan nota asas secara luar talian...'
-                : 'No internet connection. Showing basic offline notes...'
+                : isZH
+                  ? '没有网络连接，正在离线显示基础笔记……'
+                  : 'No internet connection. Showing basic offline notes...'
             );
             throw new Error('Offline mode');
           }
@@ -2293,14 +2299,18 @@ export default function App() {
         setCurrentSubtitle(
           isBM
             ? 'Tiada sambungan internet. Memaparkan nota asas secara luar talian...'
-            : 'No internet connection. Showing basic offline notes...'
+            : isZH
+              ? '没有网络连接，正在离线显示基础笔记……'
+              : 'No internet connection. Showing basic offline notes...'
         );
         throw new Error('Offline mode');
       }
       setCurrentSubtitle(
         isBM
           ? `Cikgu ${selectedTutor} sedang menyemak jawapan anda...`
-          : `Tutor ${selectedTutor} is checking your reply...`
+          : isZH
+            ? `${selectedTutor} 老师正在检查你的回答……`
+            : `Tutor ${selectedTutor} is checking your reply...`
       );
 
       const studentCallName =
