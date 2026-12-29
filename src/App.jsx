@@ -349,7 +349,9 @@ export default function App() {
       setError(
         userData.preferred_language === 'Bahasa Melayu'
           ? 'Gagal memuatkan papan putih yang disimpan.'
-          : 'Failed to load saved whiteboard session.'
+          : userData.preferred_language === '中文'
+            ? '无法加载已保存的白板会话。'
+            : 'Failed to load saved whiteboard session.'
       );
       return;
     }
@@ -497,8 +499,13 @@ export default function App() {
     return () => clearInterval(interval);
   }, [isFreePlan, boardEditor, isDailyLimitReached, usageStorageKey, userData?.id]);
 
-  const lang = userData.preferred_language === 'Bahasa Melayu' ? 'Bahasa Melayu' : 'English';
-  const t = UI_TEXT[lang];
+  const lang =
+    userData.preferred_language === 'Bahasa Melayu'
+      ? 'Bahasa Melayu'
+      : userData.preferred_language === '中文'
+        ? '中文'
+        : 'English';
+  const t = UI_TEXT[lang] || UI_TEXT.English;
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -611,19 +618,23 @@ export default function App() {
     const res = await updateAndSave(settingsDraft);
     setIsSettingsOpen(false);
 
-    const isMalay = settingsDraft.preferred_language === 'Bahasa Melayu';
+    const saveLang = settingsDraft.preferred_language;
 
     if (res && !res.success) {
       alert(
-        isMalay
+        saveLang === 'Bahasa Melayu'
           ? 'Tetapan disimpan secara tempatan, tetapi gagal disegerakkan ke awan.'
-          : 'Settings saved locally, but failed to sync to cloud.'
+          : saveLang === '中文'
+            ? '设置已保存在本地，但同步到云端失败。'
+            : 'Settings saved locally, but failed to sync to cloud.'
       );
     } else {
       alert(
-        isMalay
+        saveLang === 'Bahasa Melayu'
           ? 'Tetapan berjaya disimpan ke awan!'
-          : 'Settings saved successfully!'
+          : saveLang === '中文'
+            ? '设置已成功保存！'
+            : 'Settings saved successfully!'
       );
     }
   };
@@ -825,6 +836,7 @@ export default function App() {
 
   // ==================== PAGE 8: CIKGUAI LIVE LECTURE WHITEBOARD ====================
   const isBM = lang === 'Bahasa Melayu';
+  const isZH = lang === '中文';
   const lessonTopic =
     topicInput.trim() ||
     attachedFileName ||
@@ -833,12 +845,16 @@ export default function App() {
 
   const handleExportWorksheetPDF = async () => {
     const isBMMode = t.learnHeading?.includes('Apa');
-    const studentName = userData?.username || (isBMMode ? 'Pelajar' : 'Student');
-    const todayStr = new Date().toLocaleDateString(isBMMode ? 'ms-MY' : 'en-GB', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    });
+    const isZHMode = lang === '中文';
+    const studentName = userData?.username || (isBMMode ? 'Pelajar' : isZHMode ? '学生' : 'Student');
+    const todayStr = new Date().toLocaleDateString(
+      isBMMode ? 'ms-MY' : isZHMode ? 'zh-CN' : 'en-GB',
+      {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      }
+    );
 
     let boardImageDataUrl = '';
     if (boardEditor) {
@@ -869,10 +885,10 @@ export default function App() {
             (item, idx) => `
           <div class="note-card">
             <div class="note-header">
-              <span class="pill">${isBMMode ? `Nota #${idx + 1}` : `Note #${idx + 1}`}</span>
+              <span class="pill">${isBMMode ? `Nota #${idx + 1}` : isZHMode ? `笔记 #${idx + 1}` : `Note #${idx + 1}`}</span>
             </div>
-            ${item.rule ? `<div class="rule"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.3h6c0-1 .3-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg><strong>${isBMMode ? 'Konsep / Hukum:' : 'Concept / Rule:'}</strong> ${item.rule}</div>` : ''}
-            ${item.example ? `<div class="example"><strong>${isBMMode ? 'Contoh Ayat:' : 'Example:'}</strong> ${item.example}</div>` : ''}
+            ${item.rule ? `<div class="rule"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.3 1 2.3h6c0-1 .3-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg><strong>${isBMMode ? 'Konsep / Hukum:' : isZHMode ? '概念 / 规则：' : 'Concept / Rule:'}</strong> ${item.rule}</div>` : ''}
+            ${item.example ? `<div class="example"><strong>${isBMMode ? 'Contoh Ayat:' : isZHMode ? '例句：' : 'Example:'}</strong> ${item.example}</div>` : ''}
           </div>
         `
           )
@@ -890,7 +906,7 @@ export default function App() {
         <title>CikguAI - ${lessonTopic || 'Nota Pembelajaran'}</title>
         <style>
           @page { size: A4; margin: 14mm; }
-          * {
+- {
             box-sizing: border-box;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
@@ -997,29 +1013,29 @@ export default function App() {
         <div class="header">
           <div>
             <div class="brand">CikguAI</div>
-            <div class="subtitle">${isBMMode ? 'Nota Visual & Ringkasan Pembelajaran KSSM' : 'KSSM Visual Board & Study Summary'}</div>
+            <div class="subtitle">${isBMMode ? 'Nota Visual & Ringkasan Pembelajaran KSSM' : isZHMode ? 'KSSM 视觉白板与学习摘要' : 'KSSM Visual Board & Study Summary'}</div>
           </div>
           <div class="meta">
-            <div><strong>${isBMMode ? 'Pelajar:' : 'Student:'}</strong> ${studentName}</div>
-            <div><strong>${isBMMode ? 'Tarikh:' : 'Date:'}</strong> ${todayStr}</div>
+            <div><strong>${isBMMode ? 'Pelajar:' : isZHMode ? '学生：' : 'Student:'}</strong> ${studentName}</div>
+            <div><strong>${isBMMode ? 'Tarikh:' : isZHMode ? '日期：' : 'Date:'}</strong> ${todayStr}</div>
           </div>
         </div>
 
         <div class="topic-bar">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5A7CE2" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 6px;"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-          ${isBMMode ? 'Topik:' : 'Topic:'} ${lessonTopic || '-'}
+          ${isBMMode ? 'Topik:' : isZHMode ? '主题：' : 'Topic:'} ${lessonTopic || '-'}
         </div>
 
         ${boardImageDataUrl
         ? `<div class="board-box">
-                <div class="board-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>${isBMMode ? 'Paparan Papan Putih CikguAI' : 'CikguAI Whiteboard Snapshot'}</div>
+                <div class="board-label"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>${isBMMode ? 'Paparan Papan Putih CikguAI' : isZHMode ? 'CikguAI 白板快照' : 'CikguAI Whiteboard Snapshot'}</div>
                 <img class="board-img" src="${boardImageDataUrl}" alt="Whiteboard" />
               </div>`
         : ''
       }
 
         ${notesHtml
-        ? `<div class="section-title"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 5px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>${isBMMode ? 'Ringkasan Konsep & Contoh Ayat' : 'Key Concepts & Examples'}</div>
+        ? `<div class="section-title"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 5px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>${isBMMode ? 'Ringkasan Konsep & Contoh Ayat' : isZHMode ? '核心概念与例句' : 'Key Concepts & Examples'}</div>
                ${notesHtml}`
         : ''
       }
@@ -1244,7 +1260,7 @@ export default function App() {
     const voices = window.speechSynthesis.getVoices();
     if (!voices || voices.length === 0) return null;
 
-    const targetLang = isBMMode ? 'ms' : 'en';
+    const targetLang = isBMMode ? 'ms' : isZH ? 'zh' : 'en';
     const langVoices = voices.filter((v) =>
       v.lang.toLowerCase().startsWith(targetLang)
     );
@@ -1267,10 +1283,19 @@ export default function App() {
       null
     );
   };
-
+  const cleanTextForSpeech = (text) => {
+    if (!text) return '';
+    return text
+      .replace(/_{2,}/g, ', ')
+      .replace(/[*#_`~]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
   const speakText = async (text) => {
     setCurrentSubtitle(text);
     if (isMuted || !text) return;
+    const spokenText = cleanTextForSpeech(text);
+    if (!spokenText) return;
 
     if (window.currentTutorAudio) {
       window.currentTutorAudio.pause();
@@ -1286,7 +1311,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text,
+          text: spokenText,
           tutor: selectedTutor,
           language: userData.preferred_language,
           speed: userData.speech_speed || 1.0,
@@ -1308,9 +1333,10 @@ export default function App() {
       await audio.play();
     } catch {
       if ('speechSynthesis' in window) {
-        const utterance = new SpeechSynthesisUtterance(text);
+        const utterance = new SpeechSynthesisUtterance(spokenText);
         const bmMode = userData.preferred_language === 'Bahasa Melayu';
-        utterance.lang = bmMode ? 'ms-MY' : 'en-US';
+        const zhMode = userData.preferred_language === '中文';
+        utterance.lang = bmMode ? 'ms-MY' : zhMode ? 'zh-CN' : 'en-US';
         utterance.rate = userData.speech_speed || 1.0;
         utterance.pitch = selectedTutor === 'Ruby' ? 1.18 : 0.9;
 
@@ -1377,6 +1403,8 @@ export default function App() {
   const speakAndWait = async (text) => {
     setCurrentSubtitle(text);
     if (isMuted || !text) return;
+    const spokenText = cleanTextForSpeech(text);
+    if (!spokenText) return;
 
     if (window.currentTutorAudio) {
       window.currentTutorAudio.pause();
@@ -1392,7 +1420,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text,
+          text: spokenText,
           tutor: selectedTutor,
           language: userData.preferred_language,
           speed: userData.speech_speed || 1.0,
@@ -1417,9 +1445,10 @@ export default function App() {
     } catch {
       if ('speechSynthesis' in window) {
         await new Promise((resolve) => {
-          const utterance = new SpeechSynthesisUtterance(text);
+          const utterance = new SpeechSynthesisUtterance(spokenText);
           const bmMode = userData.preferred_language === 'Bahasa Melayu';
-          utterance.lang = bmMode ? 'ms-MY' : 'en-US';
+          const zhMode = userData.preferred_language === '中文';
+          utterance.lang = bmMode ? 'ms-MY' : zhMode ? 'zh-CN' : 'en-US';
           utterance.rate = userData.speech_speed || 1.0;
           utterance.pitch = selectedTutor === 'Ruby' ? 1.25 : 0.92;
           const chosenVoice = pickTutorVoice(selectedTutor, bmMode);
@@ -2350,10 +2379,16 @@ export default function App() {
     const questionText = meta?.question || lastLessonDataRef.current?.example_text || '';
     const optionsText = Array.isArray(meta?.options) ? meta.options.join(' | ') : '';
 
-    const displayMessage = isBM ? 'Beri saya klu 50:50.' : 'Give me a 50:50 hint.';
+    const displayMessage = isBM
+      ? 'Beri saya klu 50:50.'
+      : isZH
+        ? '给我一个 50:50 的提示。'
+        : 'Give me a 50:50 hint.';
     const aiPrompt = isBM
       ? `Minta klu 50:50! [Soalan Semasa: "${questionText}" | Pilihan MCQ: ${optionsText}]. Jangan tukar soalan, jangan beritahu jawapan betul. Pilih HANYA 2 pilihan salah dalam "eliminated_options" (cth: ["A", "D"]) dan terangkan ringkas kenapa 2 pilihan itu salah dalam "formula_or_rule". Kosongkan "example_text", "mcq_options", dan "image_prompt".`
-      : `50:50 Hint please! [Current Question: "${questionText}" | MCQ Options: ${optionsText}]. Do not change the question and do not reveal the correct answer. Put ONLY 2 wrong option letters in "eliminated_options" (e.g., ["A", "D"]) and briefly explain why they are wrong in "formula_or_rule". Leave "example_text", "mcq_options", and "image_prompt" empty.`;
+      : isZH
+        ? `请求 50:50 提示！[当前问题：“${questionText}” | MCQ 选项：${optionsText}]。请勿更换题目，请勿透露正确答案。仅在 "eliminated_options" 中填入 2 个错误选项的字母（例如：["A", "D"]），并在 "formula_or_rule" 中用简体中文简短解释为什么这两个选项是错误的。将 "example_text"、"mcq_options" 和 "image_prompt" 留空。`
+        : `50:50 Hint please! [Current Question: "${questionText}" | MCQ Options: ${optionsText}]. Do not change the question and do not reveal the correct answer. Put ONLY 2 wrong option letters in "eliminated_options" (e.g., ["A", "D"]) and briefly explain why they are wrong in "formula_or_rule". Leave "example_text", "mcq_options", and "image_prompt" empty.`;
 
     handleStudentSubmit(null, displayMessage, { isHint: true, aiPrompt });
   };
@@ -2364,7 +2399,9 @@ export default function App() {
       alert(
         isBM
           ? 'Pelayar anda tidak menyokong pengecaman suara. Sila gunakan Google Chrome atau Edge.'
-          : 'Your browser does not support speech recognition. Please use Google Chrome or Edge.'
+          : isZH
+            ? '你的浏览器不支持语音识别，请使用 Google Chrome 或 Edge。'
+            : 'Your browser does not support speech recognition. Please use Google Chrome or Edge.'
       );
       return;
     }
@@ -2378,7 +2415,7 @@ export default function App() {
 
     try {
       const recognition = new SpeechRecognition();
-      recognition.lang = isBM ? 'ms-MY' : 'en-US';
+      recognition.lang = isBM ? 'ms-MY' : isZH ? 'zh-CN' : 'en-US';
       recognition.interimResults = true;
       recognition.continuous = false;
 
@@ -2391,7 +2428,9 @@ export default function App() {
         setCurrentSubtitle(
           isBM
             ? 'Sedang mendengar... Tekan butang Stop untuk hantar.'
-            : 'Listening... Press Stop to send.'
+            : isZH
+              ? '正在聆听... 点击停止按钮发送。'
+              : 'Listening... Press Stop to send.'
         );
       };
 
@@ -2500,14 +2539,16 @@ export default function App() {
               }}
             />
             <span style={{ fontSize: '14.5px', fontWeight: 600 }}>
-              {isBM ? 'Menyediakan papan putih...' : 'Preparing whiteboard...'}
+              {isBM ? 'Menyediakan papan putih...' : isZH ? '正在准备白板...' : 'Preparing whiteboard...'}
             </span>
           </div>
         }
       >
         <WhiteboardPage
           t={t}
+          lang={lang}
           isBM={isBM}
+          isZH={isZH}
           userData={userData}
           selectedTutor={selectedTutor}
           speakingTutor={speakingTutor}

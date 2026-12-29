@@ -1,5 +1,86 @@
 import { useState } from 'react';
 
+const PRICING_LOCAL_TEXT = {
+    English: {
+        bubbleTea: '🧋 One bubble tea',
+        sushi: '🍣 One sushi lunch sets',
+        lunchMonth: '🍚 One lunch set per month',
+        periodWeek: 'Per week',
+        billedWeek: 'Billed weekly',
+        periodMonth: 'Per month',
+        billedMonth: 'Billed monthly',
+        periodYear: 'Per year',
+        billedYear: 'Billed annually',
+        subFee: 'Subscription fee',
+        tax: 'Tax (0%)',
+        total: 'Total',
+        detailsTitle: 'Please enter your details',
+        detailsSub: 'We collect this information to issue your receipt and keep your account secure.',
+        emailLabel: 'Email address',
+        countryLabel: 'Country',
+        continueArrow: 'Continue »',
+        selectBank: 'Select Bank',
+        cardNumber: 'Card number',
+        cardName: 'Name on card',
+        expiryDate: 'Expiration date',
+        secCode: 'Security code',
+        processing: 'Processing...',
+        subscribeNow: 'Subscribe now',
+    },
+    'Bahasa Melayu': {
+        bubbleTea: '🧋 Satu bubble tea',
+        sushi: '🍣 Satu set makan tengah hari sushi',
+        lunchMonth: '🍚 Satu set makan tengah hari sebulan',
+        periodWeek: 'Setiap minggu',
+        billedWeek: 'Dibilkan setiap minggu',
+        periodMonth: 'Setiap bulan',
+        billedMonth: 'Dibilkan setiap bulan',
+        periodYear: 'Setiap tahun',
+        billedYear: 'Dibilkan setiap tahun',
+        subFee: 'Yuran langganan',
+        tax: 'Cukai (0%)',
+        total: 'Jumlah',
+        detailsTitle: 'Sila masukkan butiran anda',
+        detailsSub: 'Maklumat ini digunakan untuk menghantar resit dan mengaktifkan akaun pembelajaran anda.',
+        emailLabel: 'Alamat e-mel',
+        countryLabel: 'Negara',
+        continueArrow: 'Teruskan »',
+        selectBank: 'Pilih Bank',
+        cardNumber: 'Nombor kad',
+        cardName: 'Nama pada kad',
+        expiryDate: 'Tarikh luput',
+        secCode: 'Kod keselamatan',
+        processing: 'Memproses...',
+        subscribeNow: 'Langgan sekarang',
+    },
+    '中文': {
+        bubbleTea: '🧋 一杯奶茶',
+        sushi: '🍣 一份寿司午餐',
+        lunchMonth: '🍚 每月一份午餐套餐',
+        periodWeek: '每周',
+        billedWeek: '每周计费',
+        periodMonth: '每月',
+        billedMonth: '每月计费',
+        periodYear: '每年',
+        billedYear: '每年计费',
+        subFee: '订阅费用',
+        tax: '税费 (0%)',
+        total: '总计',
+        detailsTitle: '请输入你的资料',
+        detailsSub: '我们收集这些信息用于发送收据并保障你的账号安全。',
+        emailLabel: '电子邮件地址',
+        countryLabel: '国家 / 地区',
+        continueArrow: '继续 »',
+        selectBank: '选择银行',
+        cardNumber: '卡号',
+        cardName: '持卡人姓名',
+        expiryDate: '有效期',
+        secCode: '安全码',
+        processing: '处理中...',
+        subscribeNow: '立即订阅',
+    },
+};
+
 export default function PricingPage({
     t,
     lang,
@@ -12,6 +93,8 @@ export default function PricingPage({
     const [paymentMethod, setPaymentMethod] = useState('FPX');
     const [isProcessing, setIsProcessing] = useState(false);
     const [checkoutStep, setCheckoutStep] = useState(1);
+
+    const p = PRICING_LOCAL_TEXT[lang] || PRICING_LOCAL_TEXT.English;
 
     const handleConfirmDummyPayment = (e) => {
         e.preventDefault();
@@ -44,7 +127,7 @@ export default function PricingPage({
                         <div className="plan-price">
                             RM9.90 <span>{t.perWeek}</span>
                         </div>
-                        <span className="food-badge">🧋 One bubble tea</span>
+                        <span className="food-badge">{p.bubbleTea}</span>
                         <ul className="perk-list">
                             {t.perks.map((perk, idx) => (
                                 <li key={idx}>{perk}</li>
@@ -59,8 +142,8 @@ export default function PricingPage({
                                 setCheckoutPlan({
                                     name: 'Weekly',
                                     price: 'RM 9.90',
-                                    period: lang === 'Bahasa Melayu' ? 'Setiap minggu' : 'Per week',
-                                    billing: lang === 'Bahasa Melayu' ? 'Dibilkan setiap minggu' : 'Billed weekly',
+                                    period: p.periodWeek,
+                                    billing: p.billedWeek,
                                 });
                             }}
                         >
@@ -73,7 +156,7 @@ export default function PricingPage({
                         <div className="plan-price">
                             RM29.90 <span>{t.perMonth}</span>
                         </div>
-                        <span className="food-badge">🍣 One sushi lunch sets</span>
+                        <span className="food-badge">{p.sushi}</span>
                         <ul className="perk-list">
                             {t.perks.map((perk, idx) => (
                                 <li key={idx}>{perk}</li>
@@ -88,8 +171,8 @@ export default function PricingPage({
                                 setCheckoutPlan({
                                     name: 'Monthly',
                                     price: 'RM 29.90',
-                                    period: lang === 'Bahasa Melayu' ? 'Setiap bulan' : 'Per month',
-                                    billing: lang === 'Bahasa Melayu' ? 'Dibilkan setiap bulan' : 'Billed monthly',
+                                    period: p.periodMonth,
+                                    billing: p.billedMonth,
                                 });
                             }}
                         >
@@ -103,7 +186,7 @@ export default function PricingPage({
                         <div className="plan-price">
                             RM199.90 <span>{t.perYear}</span>
                         </div>
-                        <span className="food-badge">🍚 One lunch set per month</span>
+                        <span className="food-badge">{p.lunchMonth}</span>
                         <ul className="perk-list">
                             {t.perks.map((perk, idx) => (
                                 <li key={idx}>{perk}</li>
@@ -121,8 +204,8 @@ export default function PricingPage({
                                 setCheckoutPlan({
                                     name: 'Annual',
                                     price: 'RM 199.90',
-                                    period: lang === 'Bahasa Melayu' ? 'Setiap tahun' : 'Per year',
-                                    billing: lang === 'Bahasa Melayu' ? 'Dibilkan setiap tahun' : 'Billed annually',
+                                    period: p.periodYear,
+                                    billing: p.billedYear,
                                 });
                             }}
                         >
@@ -208,7 +291,7 @@ export default function PricingPage({
                             </div>
 
                             <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#475569', marginBottom: '0.35rem' }}>
-                                {lang === 'Bahasa Melayu' ? 'Yuran langganan' : 'Subscription fee'}
+                                {p.subFee}
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginBottom: '2rem', fontVariantNumeric: 'tabular-nums' }}>
@@ -227,7 +310,7 @@ export default function PricingPage({
                                 </div>
 
                                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b' }}>
-                                    <span>{lang === 'Bahasa Melayu' ? 'Cukai (0%)' : 'Tax (0%)'}</span>
+                                    <span>{p.tax}</span>
                                     <span>RM 0.00</span>
                                 </div>
 
@@ -242,7 +325,7 @@ export default function PricingPage({
                                         color: '#1E2433',
                                     }}
                                 >
-                                    <span>{lang === 'Bahasa Melayu' ? 'Jumlah' : 'Total'}</span>
+                                    <span>{p.total}</span>
                                     <span>{checkoutPlan.price}</span>
                                 </div>
 
@@ -273,16 +356,14 @@ export default function PricingPage({
                                     }}
                                 >
                                     <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1E2433', marginBottom: '0.4rem' }}>
-                                        {lang === 'Bahasa Melayu' ? 'Sila masukkan butiran anda' : 'Please enter your details'}
+                                        {p.detailsTitle}
                                     </h3>
                                     <p style={{ fontSize: '0.83rem', color: '#64748b', marginBottom: '1.5rem', lineHeight: 1.45 }}>
-                                        {lang === 'Bahasa Melayu'
-                                            ? 'Maklumat ini digunakan untuk menghantar resit dan mengaktifkan akaun pembelajaran anda.'
-                                            : 'We collect this information to issue your receipt and keep your account secure.'}
+                                        {p.detailsSub}
                                     </p>
 
                                     <div className="form-group">
-                                        <label>{lang === 'Bahasa Melayu' ? 'Alamat e-mel' : 'Email address'}</label>
+                                        <label>{p.emailLabel}</label>
                                         <input
                                             type="email"
                                             className="input-field"
@@ -292,7 +373,7 @@ export default function PricingPage({
                                     </div>
 
                                     <div className="form-group">
-                                        <label>{lang === 'Bahasa Melayu' ? 'Negara' : 'Country'}</label>
+                                        <label>{p.countryLabel}</label>
                                         <select className="input-field" defaultValue="Malaysia">
                                             <option value="Malaysia">Malaysia</option>
                                             <option value="Singapore">Singapore</option>
@@ -301,7 +382,7 @@ export default function PricingPage({
                                     </div>
 
                                     <button type="submit" className="btn-pill" style={{ marginTop: '0.75rem', padding: '0.9rem' }}>
-                                        {lang === 'Bahasa Melayu' ? 'Teruskan »' : 'Continue »'}
+                                        {p.continueArrow}
                                     </button>
                                 </form>
                             ) : (
@@ -325,7 +406,7 @@ export default function PricingPage({
 
                                     {paymentMethod === 'FPX' ? (
                                         <div className="form-group">
-                                            <label>{lang === 'Bahasa Melayu' ? 'Pilih Bank' : 'Select Bank'}</label>
+                                            <label>{p.selectBank}</label>
                                             <select className="input-field">
                                                 <option>Maybank2u</option>
                                                 <option>CIMB Clicks</option>
@@ -337,11 +418,11 @@ export default function PricingPage({
                                     ) : (
                                         <>
                                             <div className="form-group">
-                                                <label>{lang === 'Bahasa Melayu' ? 'Nombor kad' : 'Card number'}</label>
+                                                <label>{p.cardNumber}</label>
                                                 <input type="text" className="input-field" defaultValue="4242 •••• •••• 4242" required />
                                             </div>
                                             <div className="form-group">
-                                                <label>{lang === 'Bahasa Melayu' ? 'Nama pada kad' : 'Name on card'}</label>
+                                                <label>{p.cardName}</label>
                                                 <input
                                                     type="text"
                                                     className="input-field"
@@ -352,13 +433,13 @@ export default function PricingPage({
                                             <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
                                                 <div style={{ flex: 1 }}>
                                                     <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
-                                                        {lang === 'Bahasa Melayu' ? 'Tarikh luput' : 'Expiration date'}
+                                                        {p.expiryDate}
                                                     </label>
                                                     <input type="text" className="input-field" defaultValue="08 / 29" required />
                                                 </div>
                                                 <div style={{ flex: 1 }}>
                                                     <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
-                                                        {lang === 'Bahasa Melayu' ? 'Kod keselamatan' : 'Security code'}
+                                                        {p.secCode}
                                                     </label>
                                                     <input type="text" className="input-field" defaultValue="888" required />
                                                 </div>
@@ -372,13 +453,7 @@ export default function PricingPage({
                                         disabled={isProcessing}
                                         style={{ marginTop: '0.75rem', padding: '0.9rem' }}
                                     >
-                                        {isProcessing
-                                            ? lang === 'Bahasa Melayu'
-                                                ? 'Memproses...'
-                                                : 'Processing...'
-                                            : lang === 'Bahasa Melayu'
-                                                ? 'Langgan sekarang'
-                                                : 'Subscribe now'}
+                                        {isProcessing ? p.processing : p.subscribeNow}
                                     </button>
                                 </form>
                             )}

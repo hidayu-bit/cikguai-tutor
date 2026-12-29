@@ -112,7 +112,7 @@ export default function OnboardingPage({
   }
 
   if (step === 4) {
-    const languages = ['Bahasa Melayu', 'English'];
+    const languages = ['Bahasa Melayu', 'English', '中文'];
     return (
       <div className="onboarding-page">
         <div className="onboarding-topbar">

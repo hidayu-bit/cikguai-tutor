@@ -2,30 +2,79 @@ import React, { useState, useEffect } from "react";
 
 const STORAGE_KEY = "cikguai_whiteboard_tutorial_seen";
 
-const getSteps = (isBM) => [
-    {
-        id: 1,
-        badge: isBM ? "Langkah 1 / 2" : "Step 1 of 2",
-        title: isBM ? "Ikut & Ulang Bila-bila Masa" : "Follow & Replay Anytime",
-        text: isBM
-            ? "Guna butang Ikut untuk kekal pada papan cikgu, lihat transkrip suara, atau jeda dan ulang audio bila-bila masa."
-            : "Use Follow me to stay on the tutor's board, view the voice transcript, or pause and replay audio anytime.",
-        cardPosition: { bottom: "84px", left: "24px" },
-        arrowPosition: { bottom: "-7px", left: "44px" },
+const TUTORIAL_TEXT = {
+    English: {
+        skip: "Skip",
+        next: "Next →",
+        gotIt: "Got it!",
+        steps: [
+            {
+                id: 1,
+                badge: "Step 1 of 2",
+                title: "Follow & Replay Anytime",
+                text: "Use Follow me to stay on the tutor's board, view the voice transcript, or pause and replay audio anytime.",
+                cardPosition: { bottom: "84px", left: "24px" },
+                arrowPosition: { bottom: "-7px", left: "44px" },
+            },
+            {
+                id: 2,
+                badge: "Step 2 of 2",
+                title: "Answer Tutor Easily!",
+                text: "Click any quick reply chip, tap the mic to speak, or type your answer below.",
+                cardPosition: { bottom: "110px", right: "24px" },
+                arrowPosition: { bottom: "-7px", right: "64px" },
+            },
+        ],
     },
-    {
-        id: 2,
-        badge: isBM ? "Langkah 2 / 2" : "Step 2 of 2",
-        title: isBM ? "Jawab Cikgu dengan Mudah!" : "Answer Tutor Easily!",
-        text: isBM
-            ? "Tekan mana-mana balasan pantas, tekan mikrofon untuk bercakap, atau taip jawapan anda di bawah."
-            : "Click any quick reply chip, tap the mic to speak, or type your answer below.",
-        cardPosition: { bottom: "110px", right: "24px" },
-        arrowPosition: { bottom: "-7px", right: "64px" },
+    "Bahasa Melayu": {
+        skip: "Langkau",
+        next: "Seterusnya →",
+        gotIt: "Faham!",
+        steps: [
+            {
+                id: 1,
+                badge: "Langkah 1 / 2",
+                title: "Ikut & Ulang Bila-bila Masa",
+                text: "Guna butang Ikut untuk kekal pada papan cikgu, lihat transkrip suara, atau jeda dan ulang audio bila-bila masa.",
+                cardPosition: { bottom: "84px", left: "24px" },
+                arrowPosition: { bottom: "-7px", left: "44px" },
+            },
+            {
+                id: 2,
+                badge: "Langkah 2 / 2",
+                title: "Jawab Cikgu dengan Mudah!",
+                text: "Tekan mana-mana balasan pantas, tekan mikrofon untuk bercakap, atau taip jawapan anda di bawah.",
+                cardPosition: { bottom: "110px", right: "24px" },
+                arrowPosition: { bottom: "-7px", right: "64px" },
+            },
+        ],
     },
-];
+    "中文": {
+        skip: "跳过",
+        next: "下一步 →",
+        gotIt: "明白了！",
+        steps: [
+            {
+                id: 1,
+                badge: "步骤 1 / 2",
+                title: "随时跟随与重播",
+                text: "使用“跟随我”按钮停留在导师白板上，查看语音文字记录，或随时暂停和重播音频。",
+                cardPosition: { bottom: "84px", left: "24px" },
+                arrowPosition: { bottom: "-7px", left: "44px" },
+            },
+            {
+                id: 2,
+                badge: "步骤 2 / 2",
+                title: "轻松回答导师！",
+                text: "点击任意快速回复按钮、轻按麦克风说话，或在下方输入你的答案。",
+                cardPosition: { bottom: "110px", right: "24px" },
+                arrowPosition: { bottom: "-7px", right: "64px" },
+            },
+        ],
+    },
+};
 
-export default function WhiteboardTutorial({ isBM = false, forceShow = false }) {
+export default function WhiteboardTutorial({ isBM = false, lang, forceShow = false }) {
     const [visible, setVisible] = useState(false);
     const [stepIndex, setStepIndex] = useState(0);
 
@@ -42,7 +91,10 @@ export default function WhiteboardTutorial({ isBM = false, forceShow = false }) 
 
     if (!visible) return null;
 
-    const steps = getSteps(isBM);
+    // Supports new `lang` prop while staying backwards-compatible with `isBM`
+    const activeLang = lang || (isBM ? "Bahasa Melayu" : "English");
+    const txt = TUTORIAL_TEXT[activeLang] || TUTORIAL_TEXT.English;
+    const steps = txt.steps;
     const currentStep = steps[stepIndex];
     const isLast = stepIndex === steps.length - 1;
 
@@ -132,7 +184,7 @@ export default function WhiteboardTutorial({ isBM = false, forceShow = false }) 
                             padding: "2px 4px",
                         }}
                     >
-                        {isBM ? "Langkau" : "Skip"}
+                        {txt.skip}
                     </button>
                 </div>
 
@@ -192,7 +244,7 @@ export default function WhiteboardTutorial({ isBM = false, forceShow = false }) 
                             cursor: "pointer",
                         }}
                     >
-                        {isLast ? (isBM ? "Faham!" : "Got it!") : isBM ? "Seterusnya →" : "Next →"}
+                        {isLast ? txt.gotIt : txt.next}
                     </button>
                 </div>
 

@@ -72,8 +72,9 @@ export default function TopicSelectionPage({
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
 
     const isBM = lang === 'Bahasa Melayu';
+    const isZH = lang === '中文';
     const studentAnimal = getStudentAnimalAvatar(userData?.email);
-    const activeModeData = MODE_CONTENT[lang][learningMode];
+    const activeModeData = (MODE_CONTENT[lang] || MODE_CONTENT.English)[learningMode];
     const activeSyllabus =
         curriculumKB[userData.grade_level] ||
         curriculumKB['Bridge & Lower Secondary (Age 12–15 / Std 6 – Form 3)'];
@@ -90,7 +91,7 @@ export default function TopicSelectionPage({
         if (!isoString) return '';
         try {
             return new Date(isoString).toLocaleDateString(
-                isBM ? 'ms-MY' : 'en-GB',
+                isBM ? 'ms-MY' : isZH ? 'zh-CN' : 'en-GB',
                 { day: '2-digit', month: 'short' }
             );
         } catch {
@@ -98,10 +99,18 @@ export default function TopicSelectionPage({
         }
     };
 
+    const nextLanguage = isBM ? 'English' : isZH ? 'Bahasa Melayu' : '中文';
+
     const handleStartTopic = async (e) => {
         e.preventDefault();
         if (!topicInput.trim() && !attachedFileName && !attachedUrl.trim()) {
-            setError('Please enter a topic, paste a question, or attach study material.');
+            setError(
+                isBM
+                    ? 'Sila masukkan topik, tampal soalan, atau lampirkan bahan belajar.'
+                    : isZH
+                        ? '请输入主题、粘贴问题或上传学习资料。'
+                        : 'Please enter a topic, paste a question, or attach study material.'
+            );
             return;
         }
 
@@ -159,7 +168,7 @@ export default function TopicSelectionPage({
     const handleRenameBoard = (boardObj, idx) => {
         const oldTitle = typeof boardObj === 'string' ? boardObj : boardObj.title;
         const newTitle = window.prompt(
-            isBM ? 'Tukar nama papan putih:' : 'Rename board:',
+            isBM ? 'Tukar nama papan putih:' : isZH ? '重命名白板：' : 'Rename board:',
             oldTitle
         );
         if (!newTitle || !newTitle.trim() || newTitle.trim() === oldTitle) return;
@@ -400,7 +409,7 @@ export default function TopicSelectionPage({
                             <button
                                 type="button"
                                 onClick={() => setShowHistory(false)}
-                                title={isBM ? 'Kembali' : 'Back'}
+                                title={isBM ? 'Kembali' : isZH ? '返回' : 'Back'}
                                 style={{
                                     width: '34px',
                                     height: '34px',
@@ -419,7 +428,7 @@ export default function TopicSelectionPage({
                                 </svg>
                             </button>
                             <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#1E2433' }}>
-                                {isBM ? 'Sejarah Pelajaran' : 'Lesson Boards'}
+                                {isBM ? 'Sejarah Pelajaran' : isZH ? '课程记录' : 'Lesson Boards'}
                             </div>
                         </>
                     ) : (
@@ -442,9 +451,11 @@ export default function TopicSelectionPage({
                             </div>
                             <span
                                 title={
-                                    t.learnHeading?.includes('Apa')
+                                    isBM
                                         ? `${stats.streak || 0} Hari Streak`
-                                        : `${stats.streak || 0} Day Streak`
+                                        : isZH
+                                            ? `连续学习 ${stats.streak || 0} 天`
+                                            : `${stats.streak || 0} Day Streak`
                                 }
                                 style={{
                                     display: 'inline-flex',
@@ -486,10 +497,10 @@ export default function TopicSelectionPage({
                         type="button"
                         className="icon-btn"
                         style={{ borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-                        title="Switch Language / Tukar Bahasa"
+                        title="Switch Language / Tukar Bahasa / 切换语言"
                         onClick={() =>
                             updateAndSave({
-                                preferred_language: isBM ? 'English' : 'Bahasa Melayu',
+                                preferred_language: nextLanguage,
                             })
                         }
                     >
@@ -498,7 +509,7 @@ export default function TopicSelectionPage({
                             <line x1="2" y1="12" x2="22" y2="12" />
                             <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                         </svg>
-                        {isBM ? 'BM' : 'EN'}
+                        {isBM ? 'BM' : isZH ? '中文' : 'EN'}
                     </button>
 
                     <div style={{ position: 'relative', display: 'inline-block' }}>
@@ -622,7 +633,7 @@ export default function TopicSelectionPage({
                                         <circle cx="12" cy="12" r="3" />
                                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
                                     </svg>
-                                    <span>{isBM ? 'Tetapan' : 'Settings'}</span>
+                                    <span>{isBM ? 'Tetapan' : isZH ? '设置' : 'Settings'}</span>
                                 </button>
 
                                 <button
@@ -654,7 +665,7 @@ export default function TopicSelectionPage({
                                         <line x1="9" y1="9" x2="15" y2="9" />
                                         <line x1="9" y1="13" x2="13" y2="13" />
                                     </svg>
-                                    <span>{isBM ? 'Hantar Maklum Balas' : 'Send Feedback'}</span>
+                                    <span>{isBM ? 'Hantar Maklum Balas' : isZH ? '发送反馈' : 'Send Feedback'}</span>
                                 </button>
 
                                 <div style={{ height: '1px', background: '#EFECE6', margin: '2px 0' }} />
@@ -688,7 +699,7 @@ export default function TopicSelectionPage({
                                         <polyline points="16 17 21 12 16 7" />
                                         <line x1="21" y1="12" x2="9" y2="12" />
                                     </svg>
-                                    <span>{isBM ? 'Log Keluar' : 'Log out'}</span>
+                                    <span>{isBM ? 'Log Keluar' : isZH ? '退出登录' : 'Log out'}</span>
                                 </button>
                             </div>
                         )}
@@ -731,7 +742,9 @@ export default function TopicSelectionPage({
                             <div style={{ fontSize: '0.84rem', color: '#64748B', fontWeight: 500 }}>
                                 {isBM
                                     ? `Menunjukkan ${filteredBoards.length} daripada ${recentBoards.length} papan`
-                                    : `Showing ${filteredBoards.length} of ${recentBoards.length} boards`}
+                                    : isZH
+                                        ? `显示 ${filteredBoards.length} / ${recentBoards.length} 个白板`
+                                        : `Showing ${filteredBoards.length} of ${recentBoards.length} boards`}
                             </div>
 
                             <div
@@ -814,12 +827,16 @@ export default function TopicSelectionPage({
                                             ? t.noBoards
                                             : isBM
                                                 ? `Tiada rekod untuk kategori "${historyFilter}".`
-                                                : `No lessons found for "${historyFilter}".`}
+                                                : isZH
+                                                    ? `分类“${historyFilter}”下暂无记录。`
+                                                    : `No lessons found for "${historyFilter}".`}
                                     </div>
                                     <div style={{ fontSize: '0.82rem', marginTop: '4px' }}>
                                         {isBM
                                             ? 'Taip topik di sebelah untuk mula belajar.'
-                                            : 'Type a topic to start your first lesson.'}
+                                            : isZH
+                                                ? '输入一个主题即可开始你的第一节课。'
+                                                : 'Type a topic to start your first lesson.'}
                                     </div>
                                 </div>
                             ) : (
@@ -836,13 +853,13 @@ export default function TopicSelectionPage({
                                             }}
                                         >
                                             <th style={{ padding: '0.85rem 1.25rem', fontWeight: 600 }}>
-                                                {isBM ? 'Pelajaran' : 'Lessons'}
+                                                {isBM ? 'Pelajaran' : isZH ? '课程' : 'Lessons'}
                                             </th>
                                             <th style={{ padding: '0.85rem 1.25rem', fontWeight: 600, width: '150px' }}>
-                                                {isBM ? 'Jenis' : 'Type'}
+                                                {isBM ? 'Jenis' : isZH ? '类型' : 'Type'}
                                             </th>
                                             <th style={{ padding: '0.85rem 1.25rem', fontWeight: 600, width: '120px' }}>
-                                                {isBM ? 'Tarikh' : 'Date'}
+                                                {isBM ? 'Tarikh' : isZH ? '日期' : 'Date'}
                                             </th>
                                             <th
                                                 style={{
@@ -852,7 +869,7 @@ export default function TopicSelectionPage({
                                                     textAlign: 'right',
                                                 }}
                                             >
-                                                {isBM ? 'Tindakan' : 'Actions'}
+                                                {isBM ? 'Tindakan' : isZH ? '操作' : 'Actions'}
                                             </th>
                                         </tr>
                                     </thead>
@@ -921,7 +938,7 @@ export default function TopicSelectionPage({
                                                         >
                                                             <button
                                                                 type="button"
-                                                                title={isBM ? 'Lihat papan' : 'View board'}
+                                                                title={isBM ? 'Lihat papan' : isZH ? '查看白板' : 'View board'}
                                                                 onClick={() => handleOpenBoard(board, boardTitle)}
                                                                 style={{
                                                                     background: 'transparent',
@@ -950,7 +967,7 @@ export default function TopicSelectionPage({
 
                                                             <button
                                                                 type="button"
-                                                                title={isBM ? 'Tukar nama' : 'Rename board'}
+                                                                title={isBM ? 'Tukar nama' : isZH ? '重命名' : 'Rename board'}
                                                                 onClick={() =>
                                                                     handleRenameBoard(board, originalIdx)
                                                                 }
@@ -980,7 +997,7 @@ export default function TopicSelectionPage({
 
                                                             <button
                                                                 type="button"
-                                                                title={isBM ? 'Padam papan' : 'Delete board'}
+                                                                title={isBM ? 'Padam papan' : isZH ? '删除白板' : 'Delete board'}
                                                                 onClick={() =>
                                                                     handleDeleteBoard(board, originalIdx)
                                                                 }
@@ -1196,7 +1213,7 @@ export default function TopicSelectionPage({
                                             try {
                                                 setError('');
                                                 setAttachedFileName(file.name);
-                                                const fileObj = await processUploadedStudyFile(file, isBM ? 'ms' : 'en');
+                                                const fileObj = await processUploadedStudyFile(file, isBM ? 'ms' : isZH ? 'zh' : 'en');
                                                 setAttachedFileData(fileObj);
                                                 attachedFileRef.current = fileObj;
                                             } catch (err) {
@@ -1209,7 +1226,9 @@ export default function TopicSelectionPage({
                                                     err?.message ||
                                                     (isBM
                                                         ? 'Gagal membaca fail gambar. Sila cuba fail lain.'
-                                                        : 'Failed to read image file. Please try another file.')
+                                                        : isZH
+                                                            ? '读取图片文件失败，请尝试其他文件。'
+                                                            : 'Failed to read image file. Please try another file.')
                                                 );
                                             }
                                         }}
@@ -1243,7 +1262,7 @@ export default function TopicSelectionPage({
                         <div className="subject-chips-title">
                             {t.quickSuggestions} -{' '}
                             <span style={{ color: '#5A7CE2' }}>
-                                {isBM ? activeSyllabus.label_bm : activeSyllabus.label_en}
+                                {isBM ? activeSyllabus.label_bm : isZH ? activeSyllabus.label_zh : activeSyllabus.label_en}
                             </span>
                         </div>
                         <div className="subject-chips">
@@ -1285,6 +1304,7 @@ export default function TopicSelectionPage({
                 onClose={() => setShowFeedbackModal(false)}
                 userData={userData}
                 isBM={isBM}
+                lang={lang}
             />
 
             {subscribedSuccessPlan && (
@@ -1311,7 +1331,7 @@ export default function TopicSelectionPage({
                             </svg>
                         </div>
                         <div className="step-indicator" style={{ color: '#16A34A' }}>
-                            {isBM ? 'Langganan Berjaya' : 'Subscription Confirmed'}
+                            {isBM ? 'Langganan Berjaya' : isZH ? '订阅成功' : 'Subscription Confirmed'}
                         </div>
                         <h2 style={{ marginBottom: '0.45rem' }}>
                             CikguAI {subscribedSuccessPlan} {t.planSuffix}
@@ -1319,7 +1339,9 @@ export default function TopicSelectionPage({
                         <p style={{ color: '#64748B', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
                             {isBM
                                 ? 'Terima kasih! Pelan anda kini aktif dan semua ciri pembelajaran telah dibuka.'
-                                : 'Thank you! Your plan is now active and all unlimited lessons are unlocked.'}
+                                : isZH
+                                    ? '谢谢！你的方案已激活，所有无限课程功能已解锁。'
+                                    : 'Thank you! Your plan is now active and all unlimited lessons are unlocked.'}
                         </p>
                         <button
                             type="button"
@@ -1327,7 +1349,7 @@ export default function TopicSelectionPage({
                             style={{ borderRadius: '8px' }}
                             onClick={() => setSubscribedSuccessPlan(null)}
                         >
-                            {isBM ? 'Mula Belajar' : 'Start Learning'}
+                            {isBM ? 'Mula Belajar' : isZH ? '开始学习' : 'Start Learning'}
                         </button>
                     </div>
                 </div>

@@ -24,24 +24,40 @@ export default function TutorSelectionPage({
     const [showProfileMenu, setShowProfileMenu] = useState(false);
     const studentAnimal = getStudentAnimalAvatar(userData?.email);
 
-    useEffect(() => {
-        const isBM = userData.preferred_language === 'Bahasa Melayu';
+    const isBM = lang === 'Bahasa Melayu';
+    const isZH = lang === '中文';
+    const nextLanguage = isBM ? 'English' : isZH ? 'Bahasa Melayu' : '中文';
+
+    const getPreviewText = (tutorName) => {
+        const langVal = userData.preferred_language;
+        const bmMode = langVal === 'Bahasa Melayu';
+        const zhMode = langVal === '中文';
         const studentName =
             userData.username && userData.username.trim().length > 1
                 ? userData.username.trim()
-                : isBM
+                : bmMode
                     ? 'kawan'
-                    : 'there';
+                    : zhMode
+                        ? '同学'
+                        : 'there';
 
+        if (tutorName === 'Marcel') {
+            return bmMode
+                ? `Hai ${studentName}! Saya Cikgu Marcel. Jom kita belajar bersama hari ini!`
+                : zhMode
+                    ? `嗨 ${studentName}！我是 Marcel 老师。今天我们一起来一步步学习吧！`
+                    : `Hi ${studentName}! I'm Marcel. Let's break this down step by step!`;
+        }
+        return bmMode
+            ? `Helo ${studentName}! Saya Cikgu Ruby! Dah sedia nak kuasai topik hari ini?`
+            : zhMode
+                ? `你好 ${studentName}！我是 Ruby 老师！准备好掌握今天的主题了吗？`
+                : `Hey ${studentName}! I'm Ruby! Ready to ace this topic together?`;
+    };
+
+    useEffect(() => {
         ['Marcel', 'Ruby'].forEach((tutorName) => {
-            const text =
-                tutorName === 'Marcel'
-                    ? isBM
-                        ? `Hai ${studentName}! Saya Cikgu Marcel. Jom kita belajar bersama hari ini!`
-                        : `Hi ${studentName}! I'm Marcel. Let's break this down step by step!`
-                    : isBM
-                        ? `Helo ${studentName}! Saya Cikgu Ruby! Dah sedia nak kuasai topik hari ini?`
-                        : `Hey ${studentName}! I'm Ruby! Ready to ace this topic together?`;
+            const text = getPreviewText(tutorName);
 
             fetch(import.meta.env.VITE_TTS_API_URL || '/api/tts', {
                 method: 'POST',
@@ -72,25 +88,12 @@ export default function TutorSelectionPage({
         }
 
         setSpeakingTutor(tutorName);
-        const isBM = userData.preferred_language === 'Bahasa Melayu';
-        const studentName =
-            userData.username && userData.username.trim().length > 1
-                ? userData.username.trim()
-                : isBM
-                    ? 'kawan'
-                    : 'there';
-
-        const text =
-            tutorName === 'Marcel'
-                ? isBM
-                    ? `Hai ${studentName}! Saya Cikgu Marcel. Jom kita belajar bersama hari ini!`
-                    : `Hi ${studentName}! I'm Marcel. Let's break this down step by step!`
-                : isBM
-                    ? `Helo ${studentName}! Saya Cikgu Ruby! Dah sedia nak kuasai topik hari ini?`
-                    : `Hey ${studentName}! I'm Ruby! Ready to ace this topic together?`;
+        const bmMode = userData.preferred_language === 'Bahasa Melayu';
+        const zhMode = userData.preferred_language === '中文';
+        const text = getPreviewText(tutorName);
 
         try {
-            fetch(import.meta.env.VITE_TTS_API_URL || '/api/tts', {
+            const res = await fetch(import.meta.env.VITE_TTS_API_URL || '/api/tts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -122,7 +125,7 @@ export default function TutorSelectionPage({
             if ('speechSynthesis' in window) {
                 window.speechSynthesis.cancel();
                 const utterance = new SpeechSynthesisUtterance(text);
-                utterance.lang = isBM ? 'ms-MY' : 'en-US';
+                utterance.lang = bmMode ? 'ms-MY' : zhMode ? 'zh-CN' : 'en-US';
                 utterance.rate = userData.speech_speed || 1.0;
                 utterance.pitch = tutorName === 'Ruby' ? 1.15 : 0.95;
                 utterance.onend = () => setSpeakingTutor(null);
@@ -157,15 +160,14 @@ export default function TutorSelectionPage({
                     <button
                         type="button"
                         className="icon-btn"
-                        title="Switch Language / Tukar Bahasa"
+                        title="Switch Language / Tukar Bahasa / 切换语言"
                         onClick={() =>
                             updateAndSave({
-                                preferred_language:
-                                    lang === 'Bahasa Melayu' ? 'English' : 'Bahasa Melayu',
+                                preferred_language: nextLanguage,
                             })
                         }
                     >
-                        🌐 {lang === 'Bahasa Melayu' ? 'BM' : 'EN'}
+                        🌐 {isBM ? 'BM' : isZH ? '中文' : 'EN'}
                     </button>
 
                     <div style={{ position: 'relative', display: 'inline-block' }}>
@@ -289,7 +291,7 @@ export default function TutorSelectionPage({
                                         <circle cx="12" cy="12" r="3" />
                                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
                                     </svg>
-                                    <span>{lang === 'Bahasa Melayu' ? 'Tetapan' : 'Settings'}</span>
+                                    <span>{isBM ? 'Tetapan' : isZH ? '设置' : 'Settings'}</span>
                                 </button>
 
                                 <div style={{ height: '1px', background: '#EFECE6', margin: '2px 0' }} />
@@ -323,7 +325,7 @@ export default function TutorSelectionPage({
                                         <polyline points="16 17 21 12 16 7" />
                                         <line x1="21" y1="12" x2="9" y2="12" />
                                     </svg>
-                                    <span>{lang === 'Bahasa Melayu' ? 'Log Keluar' : 'Log out'}</span>
+                                    <span>{isBM ? 'Log Keluar' : isZH ? '退出登录' : 'Log out'}</span>
                                 </button>
                             </div>
                         )}

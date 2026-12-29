@@ -1,3 +1,4 @@
+import re
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
@@ -28,13 +29,18 @@ async def generate_tts(req: TTSRequest):
 
     is_ruby = "ruby" in tutor_clean
     is_bm = any(k in lang_clean for k in ["melayu", "bm", "ms", "malay"])
+    is_zh = any(k in lang_clean for k in ["中文", "zh", "chinese", "mandarin", "cina"])
 
-    cache_key = (req.text, is_ruby, is_bm, round(req.speed, 2))
+    clean_text = re.sub(r"_{2,}", ", ", req.text).strip()
+
+    cache_key = (clean_text, is_ruby, is_bm, is_zh, round(req.speed, 2))
     if cache_key in AUDIO_CACHE:
         return Response(content=AUDIO_CACHE[cache_key], media_type="audio/mpeg")
 
     if is_bm:
         voice = "ms-MY-YasminNeural" if is_ruby else "ms-MY-OsmanNeural"
+    elif is_zh:
+        voice = "zh-CN-XiaoxiaoNeural" if is_ruby else "zh-CN-YunxiNeural"
     else:
         voice = "en-US-AriaNeural" if is_ruby else "en-US-GuyNeural"
 
@@ -45,7 +51,7 @@ async def generate_tts(req: TTSRequest):
     print(f"[TTS] tutor={req.tutor!r} lang={req.language!r} -> voice={voice} rate={rate_str}")
 
     communicate = edge_tts.Communicate(
-        text=req.text,
+        text=clean_text,
         voice=voice,
         rate=rate_str,
         pitch="+0Hz"

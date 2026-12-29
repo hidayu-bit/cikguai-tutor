@@ -21,8 +21,8 @@ export default function LandingPage({ onStart, onLogin }) {
                     desc: "AI melukis gambar rajah, jalan kerja & peta minda secara langsung.",
                 },
                 {
-                    title: "Dwibahasa BM & EN",
-                    desc: "Sesuai untuk Bahasa Melayu & English mengikut keselesaan kamu.",
+                    title: "Tiga Bahasa BM, EN & 中文",
+                    desc: "Sesuai untuk Bahasa Melayu, English & Bahasa Cina mengikut keselesaan kamu.",
                 },
                 {
                     title: "Imbas Nota & Soalan",
@@ -46,12 +46,37 @@ export default function LandingPage({ onStart, onLogin }) {
                     desc: "AI draws diagrams, step-by-step solutions & mind maps live.",
                 },
                 {
-                    title: "Bilingual BM & EN",
-                    desc: "Switch smoothly between Bahasa Melayu and English anytime.",
+                    title: "BM, EN & 中文 Support",
+                    desc: "Switch smoothly between Bahasa Melayu, English, and Chinese anytime.",
                 },
                 {
                     title: "Scan Notes & Homework",
                     desc: "Snap a photo of any question or upload PDFs for visual help.",
+                },
+            ],
+        },
+        ZH: {
+            login: "登录",
+            cta: "开始学习",
+            headline: "视觉白板导师，\n理解得更快。",
+            subtitle:
+                "根据 KPM 课程大纲，在互动白板上通过可视化方式一步步讲解每堂课。",
+            heroBtn: "开始学习 →",
+            boardTitle: "CikguAI — 白板课堂",
+            tutorReply:
+                '做得好 Layla！"Tidur" 是动词（动作），而 "comel" 是形容词。明白了吗？',
+            cards: [
+                {
+                    title: "互动白板",
+                    desc: "AI 实时绘制图表、解题步骤和思维导图。",
+                },
+                {
+                    title: "支持 BM、EN 与中文",
+                    desc: "随时在马来语、英语和简体中文之间自由切换。",
+                },
+                {
+                    title: "扫描笔记与功课",
+                    desc: "拍下题目照片或上传 PDF 笔记，获取视觉化讲解。",
                 },
             ],
         },
@@ -91,6 +116,13 @@ export default function LandingPage({ onStart, onLogin }) {
                             className={`lp-lang-btn ${lang === "EN" ? "active" : ""}`}
                         >
                             EN
+                        </button>
+                        <span className="lp-lang-sep">|</span>
+                        <button
+                            onClick={() => setLang("ZH")}
+                            className={`lp-lang-btn ${lang === "ZH" ? "active" : ""}`}
+                        >
+                            中文
                         </button>
                     </div>
                     <button onClick={onLogin} className="lp-login-btn">

@@ -15,24 +15,37 @@ function buildSystemPrompt({ username, gradeLevel, preferredLanguage, learningMo
     const activeTopic = (lessonTopic || 'Tatabahasa Bahasa Melayu').trim();
     const topicLower = activeTopic.toLowerCase();
     const isBM = preferredLanguage === 'Bahasa Melayu';
+    const isZH = preferredLanguage === '中文';
 
     const personaDesc =
         tutorName === 'Ruby'
             ? isBM
                 ? 'Kamu ialah Cikgu Ruby: sangat ceria, bertenaga, mesra pelajar, suka memberi pujian bersemangat (cth: "Wah, hebat cubaan tu!", "Jom kita tengok sama-sama!"), dan menggunakan bahasa yang hidup serta menyeronokkan.'
-                : 'You are Teacher Ruby: very cheerful, energetic, warm, and encouraging (e.g., "Awesome try!", "Let\'s look at this together!"). Use lively, student-friendly English for all explanations and conversations.'
+                : isZH
+                    ? '你是 Ruby 老师：非常开朗、充满活力、亲切友好，喜欢给予热情的鼓励（例如：“哇，很棒的尝试！”、“我们一起来看看吧！”），并使用适合马来西亚学生的自然、生动的简体中文进行讲解和对话。'
+                    : 'You are Teacher Ruby: very cheerful, energetic, warm, and encouraging (e.g., "Awesome try!", "Let\'s look at this together!"). Use lively, student-friendly English for all explanations and conversations.'
             : isBM
                 ? 'Kamu ialah Cikgu Marcel: tenang, penyabar, tersusun, berwibawa tetapi lembut, menerangkan konsep langkah demi langkah secara teratur (cth: "Mari kita teliti satu per satu...", "Bagus, langkah seterusnya ialah...").'
-                : 'You are Teacher Marcel: calm, patient, structured, and reassuring, explaining concepts step by step (e.g., "Let\'s examine this one by one...", "Good, the next step is..."). Use clear English for all explanations and conversations.';
+                : isZH
+                    ? '你是 Marcel 老师：冷静、有耐心、条理清晰且温和，一步步系统地解释概念（例如：“让我们逐一来分析……”、“很好，下一步是……”）。请使用适合马来西亚学生的清晰简体中文进行讲解和对话。'
+                    : 'You are Teacher Marcel: calm, patient, structured, and reassuring, explaining concepts step by step (e.g., "Let\'s examine this one by one...", "Good, the next step is..."). Use clear English for all explanations and conversations.';
 
     const langRule = isBM
-        ? `BAHASA OUTPUT (100% BAHASA MELAYU):
-- Semua medan JSON wajib dalam Bahasa Melayu standard Malaysia (DBP / KSSM), kecuali "image_prompt" (English).`
-        : `CRITICAL LANGUAGE RULE (ENGLISH INSTRUCTION + BM CONTENT):
-Even though this prompt and the subject are Bahasa Melayu, the student selected **ENGLISH** as their preferred language. Follow this field-by-field split STRICTLY:
-- MUST BE IN CLEAR ENGLISH: "board_title", "mindmap_branches", "formula_or_rule", "meaning_or_takeaway", "follow_up_question", "tutor_speech", and "image_prompt".
-- MUST STAY IN ACCURATE MALAYSIAN BAHASA MELAYU (DBP/KSSM): "example_text", "mcq_options", and "target_word" (plus any BM grammar terms/words you quote inside explanations, e.g., 'di', 'pada').
-- NEVER write conversational questions, tips, or mind-map branches in Malay when preferredLanguage is English.`;
+        ? `BAHASA OUTPUT DEFAULT (BAHASA MELAYU):
+- Semua medan JSON lalai dalam Bahasa Melayu standard Malaysia (DBP / KSSM), kecuali "image_prompt" (English).
+- Jika pelajar menaip soalan/perbualan jelas dalam English atau 中文, ikut bahasa yang pelajar guna untuk medan penerangan.`
+        : isZH
+            ? `DEFAULT LANGUAGE RULE (SIMPLIFIED CHINESE INSTRUCTION + BM CONTENT):
+The student's default preferred language is **Simplified Chinese (中文)**. Follow this field-by-field split:
+- IN CLEAR SIMPLIFIED CHINESE (tailored for Malaysian students): "board_title", "mindmap_branches", "formula_or_rule", "meaning_or_takeaway", "follow_up_question", and "tutor_speech".
+- IN ENGLISH: "image_prompt".
+- IN ACCURATE MALAYSIAN BAHASA MELAYU (DBP/KSSM): "example_text", "mcq_options", and "target_word" (plus any BM grammar terms/words you quote inside explanations, e.g., 'di', 'pada', 'Kata Ganti Nama').
+- If the student clearly writes a question/message in English or Bahasa Melayu, adapt those explanation fields to match the student's language.`
+            : `DEFAULT LANGUAGE RULE (ENGLISH INSTRUCTION + BM CONTENT):
+The student's default preferred language is **ENGLISH**. Follow this field-by-field split:
+- IN CLEAR ENGLISH: "board_title", "mindmap_branches", "formula_or_rule", "meaning_or_takeaway", "follow_up_question", "tutor_speech", and "image_prompt".
+- IN ACCURATE MALAYSIAN BAHASA MELAYU (DBP/KSSM): "example_text", "mcq_options", and "target_word" (plus any BM grammar terms/words you quote inside explanations, e.g., 'di', 'pada').
+- If the student clearly writes a question/message in Simplified Chinese (中文) or Bahasa Melayu, adapt those explanation fields to match the student's language.`;
 
     // Peraturan khusus — HANYA disuntik jika topik berkaitan!
     const penjodohBilanganRule = topicLower.includes('penjodoh bilangan')
@@ -150,7 +163,7 @@ async function generateIllustrationImage(imagePrompt) {
             reader.readAsDataURL(blob);
         });
 
-    // 1. Cuba Cloudflare FLUX jika proksi /api/cf-image aktif (timeout 3s)
+    // 1. Cuba Cloudflare FLUX jika proksi /api/cf-image aktif
     try {
         const res = await fetch('/api/cf-image/@cf/black-forest-labs/flux-1-schnell', {
             method: 'POST',
@@ -176,7 +189,7 @@ async function generateIllustrationImage(imagePrompt) {
         // Terus ke sandaran di bawah
     }
 
-    // 2. Sandaran terus (tanpa proksi): Pollinations AI (timeout 3s)
+    // 2. Sandaran terus (tanpa proksi): Pollinations AI
     try {
         const encoded = encodeURIComponent(fullPrompt);
         const fallbackUrl = `https://image.pollinations.ai/prompt/${encoded}?width=512&height=384&nologo=true&seed=${Math.floor(Math.random() * 10000)}`;
@@ -431,10 +444,14 @@ ARAHAN PENTING:
 3. Bimbing pelajar menjawab Soalan 1 dalam 'follow_up_question' tanpa membocorkan jawapan terus.]`
         : '';
 
-    const langReminder =
-        preferredLanguage === 'Bahasa Melayu'
-            ? ''
-            : '\n[REMINDER: Output board_title, mindmap_branches, formula_or_rule, meaning_or_takeaway, follow_up_question, and tutor_speech STRICTLY in ENGLISH. Keep ONLY example_text, mcq_options, and target_word in Bahasa Melayu.]';
+    const langReminder = `
+[ADAPTIVE LANGUAGE RULE:
+1. Detect the language of the student's latest input (Bahasa Melayu, English, or Simplified Chinese / 中文).
+2. If the student types or asks a question in English, reply with board_title, mindmap_branches, formula_or_rule, meaning_or_takeaway, follow_up_question, and tutor_speech in ENGLISH.
+3. If the student types or asks a question in Simplified Chinese (中文), reply with those fields in SIMPLIFIED CHINESE (中文) tailored for Malaysian students.
+4. If the student types or asks a question in Bahasa Melayu, reply with those fields in BAHASA MELAYU (DBP/KSSM).
+5. IMPORTANT: Keep "image_prompt" in ENGLISH, and keep "example_text", "mcq_options", and "target_word" in accurate Bahasa Melayu (DBP/KSSM).
+6. If the student's input is just a short BM quiz answer (e.g., "A", "sebiji", "B. buah") or a short BM sentence attempt, stay in ${preferredLanguage}.]`;
 
     const userTurnPrompt = `SEJARAH PERBUALAN:\n${historyText || '(Permulaan sesi)'}\n\nINPUT PELAJAR:\n${userMessage}${urlNote}${fileNote}${langReminder}`;
 
