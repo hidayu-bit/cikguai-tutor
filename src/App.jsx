@@ -6,6 +6,7 @@ import { toRichText, createShapeId, AssetRecordType } from 'tldraw';
 import 'tldraw/tldraw.css';
 import { generateWhiteboardLesson } from './services/aiTutor';
 import AuthScreen from './Authscreen';
+import { CatYarnLoader } from "./components/CatYarnLoader";
 import TutorLoadingState from './components/TutorLoadingState';
 import { UI_TEXT } from './constants/uiContent';
 import AdminDashboard from './pages/AdminDashboard';
@@ -145,6 +146,17 @@ export default function App() {
   const [boardTurnCount, setBoardTurnCount] = useState(0);
   const [hasStartedWriting, setHasStartedWriting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const abortControllerRef = useRef(null);
+
+  const handleCancelGeneration = () => {
+    abortControllerRef.current?.abort();
+    if (window.currentTutorAudio) {
+      window.currentTutorAudio.pause();
+    }
+    setSpeakingTutor(null);
+    setIsGenerating(false);
+  };
+
   const isWritingRef = useRef(false);
   const [isFollowingTutor, setIsFollowingTutor] = useState(true);
 
@@ -2320,6 +2332,15 @@ export default function App() {
       const updatedHistory = [...chatHistory, { sender: 'student', text: reply }];
       const aiInputText = options?.aiPrompt || reply;
 
+      //Buang fokus elemen lama supaya spacebar tak tekan butang belakang
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       setIsGenerating(true);
       let aiData;
       try {
@@ -2335,9 +2356,18 @@ export default function App() {
           attachedFile: attachedFileRef.current,
           attachedUrl: attachedUrlRef.current?.trim() || attachedUrl.trim(),
           skipImage: Boolean(options?.isHint),
+          signal: controller.signal,
         });
         aiData = result.data;
+      } catch (err) {
+        if (err?.name === 'AbortError' || controller.signal.aborted) {
+          return;
+        }
+        throw err;
       } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
         setIsGenerating(false);
       }
 
@@ -2611,7 +2641,11 @@ export default function App() {
             chatHistory={chatHistory}
             currentSubtitle={currentSubtitle}
             onSwitchTutor={() => {
-              if (window.currentTutorAudio) window.currentTutorAudio.pause();
+              if (window.currentTutorAudio) {
+                window.currentTutorAudio.pause();
+                window.currentTutorAudio = null;
+              }
+              window.speechSynthesis?.cancel();
               setSpeakingTutor(null);
               if (boardEditor) {
                 const snap = extractBoardSnapshotJson(boardEditor);
@@ -2642,25 +2676,13 @@ export default function App() {
             lastLessonDataRef={lastLessonDataRef}
             onReplayLesson={handleReplayLesson}
           />
-
           {isGenerating && (
-            <div
-              style={{
-                position: 'fixed',
-                inset: 0,
-                zIndex: 50,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: 'rgba(248, 247, 244, 0.85)',
-                backdropFilter: 'blur(2px)',
-              }}
-            >
-              <TutorLoadingState
-                preferredLanguage={userData.preferred_language}
-                tutorName={selectedTutor}
-              />
-            </div>
+            <TutorLoadingState
+              isOpen={isGenerating}
+              preferredLanguage={userData.preferred_language}
+              tutorName={selectedTutor}
+              onCancel={handleCancelGeneration}
+            />
           )}
         </div>
       </Suspense>
